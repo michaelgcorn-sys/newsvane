@@ -76,7 +76,7 @@ NEWS_OUTLETS = [
     ("nyt", "New York Times", "https://www.nytimes.com/", r"nytimes\.com/20\d\d/\d\d/\d\d/",
      "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml"),
     ("wapo", "Washington Post", "https://www.washingtonpost.com/",
-     r"washingtonpost\.com/.+/20\d\d/\d\d/\d\d/", None),
+     r"washingtonpost\.com/.+/20\d\d/\d\d/\d\d/", "https://feeds.washingtonpost.com/rss/national"),
     ("lat", "LA Times", "https://www.latimes.com/", r"latimes\.com/.+/story/20\d\d-\d\d-\d\d/", None),
     ("wtimes", "Washington Times", "https://www.washingtontimes.com/",
      r"washingtontimes\.com/news/20\d\d/[a-z]{3}/\d+/", None),
@@ -89,9 +89,13 @@ NEWS_OUTLETS = [
 ]
 
 
+RSS_LABELS = {"https://feeds.washingtonpost.com/rss/national": "national-news RSS feed (homepage blocked)"}
+
+
 def make_outlet(base, pattern, feed):
     def fn():
-        return homepage_or_rss(base, pattern, feed)
+        return homepage_or_rss(base, pattern, feed,
+                               RSS_LABELS.get(feed, "RSS feed (homepage blocked)"))
     return fn
 
 
