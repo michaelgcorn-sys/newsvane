@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 sys.path.insert(0, os.path.dirname(__file__))
 import sources as S  # noqa: E402
 from common import Blocked, Empty  # noqa: E402
+from verify import verify  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PER_SOURCE_BUDGET = 60   # seconds; a hung source is dropped, not waited on
@@ -134,6 +135,43 @@ NOT_SUMMARY = re.compile(r"^(why|how|what|who|when|where|watch|live|analysis|opi
                          r"\?$|live updates|full (opening )?statement", re.I)
 
 
+UBIQ = {"trump", "biden", "senate", "house", "congress", "democrats", "republicans", "white house",
+        "america", "american", "americans", "new york", "washington", "china", "gop", "fbi", "nfl", "us",
+        "president", "supreme court", "california", "texas", "florida", "israel", "russia", "ukraine",
+        "iran", "europe", "democrat", "republican", "dems", "news", "live", "watch", "video", "report",
+        "christmas", "thanksgiving", "december", "november", "monday", "tuesday", "wednesday",
+        "thursday", "friday", "saturday", "sunday"}
+LEAD_WORDS = {"the", "a", "an", "in", "on", "at", "for", "why", "how", "what", "who", "when", "where",
+              "after", "as", "with", "from", "this", "these", "here", "inside", "new", "watch", "live",
+              "breaking", "exclusive", "opinion", "analysis", "report", "and", "but", "his", "her",
+              "their", "our", "my", "is", "are", "was", "will", "to", "of", "by", "former", "ex"}
+
+
+def _cap_phrases(title):
+    """Capitalized names in a sentence-case headline (Title Case and ALL CAPS
+    headlines are skipped: every word is capitalized there)."""
+    toks = re.findall(r"[A-Za-z][A-Za-z'’.\-]*", title)
+    if len(toks) < 4:
+        return set()
+    caps = [w for w in toks if w[0].isupper()]
+    if title.isupper() or len(caps) / len(toks) > 0.6:
+        return set()
+    out, run = set(), []
+    for i, w in enumerate(toks + ["x"]):
+        cap = w[0].isupper() and not (i == 0 and w.lower() in LEAD_WORDS) and w.lower() not in LEAD_WORDS
+        if cap:
+            run.append(re.sub(r"[’']s$", "", w).strip(".’'"))
+        else:
+            if run:
+                for n in (3, 2, 1):
+                    for j in range(len(run) - n + 1):
+                        ph = " ".join(run[j:j + n])
+                        if len(ph) >= 4:
+                            out.add(ph)
+            run = []
+    return out
+
+
 def best_headline(results, words, exclude_url=None):
     """The clearest straight-news headline about a topic: from a wire or major
     outlet, declarative (not a question or analysis), a sensible length."""
@@ -157,6 +195,21 @@ def everywhere(results):
             t = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t)  # #GivingTuesday -> Giving Tuesday
             if len(t) >= 4:
                 terms.setdefault(t.lower(), (t, it))
+    # second way to find top stories: names that several newsrooms put in
+    # their headlines at once (e.g. "Jensen Huang", "Eisenkot")
+    from urllib.parse import quote_plus
+    phrase_outlets, display = {}, {}
+    for k in NEWS_ORDER:
+        for it in results.get(k, {}).get("items", []):
+            for ph in _cap_phrases(it["title"]):
+                phrase_outlets.setdefault(ph.lower(), set()).add(k)
+                display.setdefault(ph.lower(), ph)
+    for low, outs in phrase_outlets.items():
+        single = " " not in low
+        if low in UBIQ or len(outs) < (4 if single else 3) or low in terms:
+            continue
+        ph = display[low]
+        terms[low] = (ph, {"url": f"https://news.google.com/search?q={quote_plus(ph)}&hl=en-US&gl=US&ceid=US:en"})
     pool = [(k, it) for k, r in results.items() for it in r.get("items", [])]
     found = []
     for low, (term, origin) in terms.items():
@@ -193,11 +246,15 @@ def everywhere(results):
         if home is None:
             stories.append(f)
             continue
-        home["also"].append(f["term"])
+        ht, ft = home["term"].lower(), f["term"].lower()
+        if ht in ft and len(ft) > len(ht) and len(f["words"]) <= 3:
+            home["term"] = f["term"]          # prefer the fuller name: "Jensen Huang" over "Huang"
+        elif ft not in ht and ht not in ft:
+            home["also"].append(f["term"])    # a genuinely different name for the same story
         for k, it in f["hits"].items():
             home["hits"].setdefault(k, it)
     out = []
-    for s in stories[:6]:
+    for s in stories[:3]:
         out.append({"term": s["term"], "sources": len(s["hits"]), "url": s["url"],
                     "also": s["also"][:3],
                     "summary": best_headline(results, s["words"]),
@@ -220,6 +277,10 @@ def main(out_path):
             k = futs[f]
             results[k] = {"label": JOBS[k][0], "items": [], "ok": False,
                           "reason": "timed out this cycle"}
+    # open every link: drop dead ones and news stories older than 24 hours
+    vstats = verify(results, set(NEWS_ORDER))
+    print(f"Link check: {vstats['checked']} links opened, {vstats['dead']} dead dropped, "
+          f"{vstats['old']} old stories dropped")
     # give bare X trend names context: the clearest matching news headline
     okres = {k: r for k, r in results.items() if r.get("ok")}
     for it in results.get("x", {}).get("items", []):
@@ -267,7 +328,8 @@ def main(out_path):
         "reading": section(READ_ORDER),
         "touchstones": section(TOUCH_ORDER),
         "omitted": omitted,
-        "run": {"status": "ok"},
+        "run": {"status": "ok", "links_checked": vstats["checked"], "dead_dropped": vstats["dead"],
+                "old_dropped": vstats["old"]},
     }
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w") as f:

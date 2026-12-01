@@ -35,7 +35,7 @@ def _anchor_title(a):
     return best or clean_headline(a.get_text(" ", strip=True))
 
 
-def homepage_top(base, pattern, n=2, html_text=None):
+def homepage_top(base, pattern, n=5, html_text=None):
     """Top stories by homepage prominence = first story links in page order."""
     s = soup(html_text or get(base))
     items, seen = [], set()
@@ -49,14 +49,28 @@ def homepage_top(base, pattern, n=2, html_text=None):
             continue
         seen.add(url)
         items.append({"title": title, "url": url, "meta": "homepage"})
-        if len(items) >= n + 2:
+        if len(items) >= n:
             break
     return finalize(items, n)
 
 
-def rss_top(feed, n=2, meta="RSS feed"):
-    items = [{"title": clean(i["title"]), "url": (i["link"] or "").strip(), "meta": meta}
-             for i in rss_items(get(feed, allow_wall_check=False))]
+def rss_top(feed, n=5, meta="RSS feed", max_age_h=24):
+    from email.utils import parsedate_to_datetime
+    now = dt.datetime.now(dt.timezone.utc)
+    items = []
+    for i in rss_items(get(feed, allow_wall_check=False)):
+        pub = None
+        for ch in i["el"]:
+            if ch.tag.split("}")[-1] in ("pubDate", "published", "updated") and ch.text:
+                try:
+                    pub = parsedate_to_datetime(ch.text) if "," in ch.text else dt.datetime.fromisoformat(ch.text.replace("Z", "+00:00"))
+                except Exception:
+                    pub = None
+                break
+        if pub and pub.tzinfo and (now - pub).total_seconds() > max_age_h * 3600:
+            continue  # old story
+        items.append({"title": clean(i["title"]), "url": (i["link"] or "").strip(), "meta": meta,
+                      **({"published": pub.isoformat()} if pub and pub.tzinfo else {})})
     return finalize(items, n)
 
 
@@ -546,7 +560,7 @@ def touch_tv():
 # ADDED: Google News route for outlets that block (AP, Washington Times)
 # =========================================================================
 
-def google_news_top(site, n=2, label="via Google News (homepage blocked)"):
+def google_news_top(site, n=3, label="via Google News (homepage blocked)"):
     """Latest stories from one outlet via Google News' public RSS. Each Google
     link is resolved to the outlet's own story URL (the item itself)."""
     from googlenewsdecoder import gnewsdecoder

@@ -16,6 +16,18 @@ TikTok, what people are watching and streaming, and the No. 1 touchstones.
   It re-checks for a new snapshot every 2 minutes while open.
 - No server, no database, no accounts, no cost.
 
+## Freshness and link checks (every refresh)
+
+- Every item link is opened. Pages that are gone (404/410) are dropped.
+  Sites that refuse automated checks are kept, because those links work for people.
+- Every news story's publish time is read from the story itself, and anything
+  older than 24 hours is dropped. The age ("2h ago") is shown next to it.
+  RSS feed items older than 24 hours are dropped too, and the Google News route
+  only looks at the last 4 hours.
+- The top section always aims for three different stories: names trending on
+  3+ sources, plus names several newsrooms are using in headlines at once.
+  Names that point at the same story are merged into one card.
+
 ## The rules it follows (from the spec)
 
 - **True data age** in the header: "Updated … ET · Checked … ET". It goes
