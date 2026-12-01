@@ -1,0 +1,196 @@
+"""Run every source, write a fresh snapshot.
+
+Usage: python collector/collect.py OUTPUT_PATH
+
+Rules (from the spec):
+  * A source that blocks or fails is OMITTED this cycle - never filled with
+    stale or guessed data. Omissions are listed in the snapshot.
+  * Every item links to the item itself (enforced in common.finalize).
+  * The whole run is bounded; the workflow kills anything over 20 minutes.
+"""
+import json
+import os
+import re
+import sys
+import time
+import datetime as dt
+import traceback
+from concurrent.futures import ThreadPoolExecutor, wait
+
+sys.path.insert(0, os.path.dirname(__file__))
+import sources as S  # noqa: E402
+from common import Blocked, Empty  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PER_SOURCE_BUDGET = 60   # seconds; a hung source is dropped, not waited on
+RUN_BUDGET = 8 * 60      # seconds for the whole collection
+
+
+def now_iso():
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+JOBS = {"drudge": ("Drudge Report", S.drudge)}
+for key, label, base, pat, feed in S.NEWS_OUTLETS:
+    JOBS[key] = (label, S.make_outlet(base, pat, feed))
+JOBS.update({
+    "google_trends": ("Google Trends — trending now", S.google_trends),
+    "x": ("X (Twitter) trends — US", S.x_trends),
+    "bluesky": ("Bluesky trending", S.bluesky),
+    "reddit": ("Reddit — top posts this hour", S.reddit),
+    "tiktok": ("TikTok trending sounds — US", S.tiktok_sounds),
+    "youtube": ("YouTube — most viewed today", S.youtube_trending),
+    "music": ("Spotify US — daily top songs", S.music),
+    "wikipedia": ("Wikipedia — most read", S.wikipedia),
+    "streaming": ("Streaming Top 10 — Netflix US", S.streaming_top10),
+    "twitch": ("Twitch — live now", S.twitch_live),
+    "movies": ("IMDb MOVIEmeter", S.imdb_moviemeter),
+    "podcasts": ("Podcast charts — Spotify & Apple", S.podcasts),
+    "t_movie": ("#1 movie", S.touch_movie),
+    "t_game": ("#1 video game", S.touch_game),
+    "t_song": ("#1 song", S.touch_song),
+    "t_podcast": ("#1 podcast", S.touch_podcast),
+    "t_tv": ("#1 TV show", S.touch_tv),
+})
+
+NEWS_ORDER = ["drudge", "fox", "cnn", "nyt", "wapo", "lat", "wtimes", "nbc", "redstate",
+              "newsnation", "ap"]
+TREND_ORDER = ["google_trends", "x", "x_news", "bluesky", "reddit", "tiktok"]
+BOARD_ORDER = ["youtube", "music", "wikipedia", "streaming", "twitch", "movies", "podcasts"]
+TOUCH_ORDER = ["t_movie", "t_game", "t_song", "t_podcast", "t_tv", "t_cable"]
+
+
+def run_one(key):
+    label, fn = JOBS[key]
+    t0 = time.time()
+    try:
+        items = fn()
+        return key, {"label": label, "items": items, "ok": True,
+                     "secs": round(time.time() - t0, 1)}
+    except Blocked as e:
+        reason = f"blocked automated check ({e})"
+    except Empty as e:
+        reason = f"nothing usable on the page ({e})"
+    except Exception as e:  # layout changed, network error, etc.
+        if "Timeout" in type(e).__name__:
+            reason = "did not respond in time (treated as blocked)"
+            return key, {"label": label, "items": [], "ok": False, "reason": reason,
+                         "secs": round(time.time() - t0, 1)}
+        reason = f"error: {type(e).__name__}: {str(e)[:120]}"
+        traceback.print_exc()
+    return key, {"label": label, "items": [], "ok": False, "reason": reason,
+                 "secs": round(time.time() - t0, 1)}
+
+
+STOP = {"death", "dies", "dead", "died", "news", "today", "live", "game", "score", "scores",
+        "vs", "update", "updates", "stats", "the", "and", "new", "latest", "net", "worth",
+        "age", "wife", "husband", "time", "tonight"}
+
+
+def everywhere(results):
+    """Topics that show up across several independent sources right now."""
+    terms = {}
+    for k in ("google_trends", "x", "bluesky"):
+        for it in results.get(k, {}).get("items", [])[:15]:
+            t = it["title"].lstrip("#")
+            t = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t)  # #GivingTuesday -> Giving Tuesday
+            if len(t) >= 4:
+                terms.setdefault(t.lower(), (t, it))
+    pool = []
+    for k, r in results.items():
+        for it in r.get("items", []):
+            pool.append((k, it))
+    found = []
+    for low, (term, origin) in terms.items():
+        words = [w for w in re.findall(r"[a-z0-9']+", low) if len(w) > 2 and w not in STOP]
+        if not words:
+            continue
+        hits = {}
+        for k, it in pool:
+            text = (it["title"] + " " + (it.get("meta") or "")).lower()
+            if all(re.search(rf"\b{re.escape(w)}\b", text) for w in words):
+                group = "x" if k == "x_news" else k
+                hits.setdefault(group, it)
+        if len(hits) >= 3:
+            found.append({"term": term, "sources": len(hits),
+                          "url": origin["url"],
+                          "hits": [{"source": results[k]["label"], "title": it["title"],
+                                    "url": it["url"]} for k, it in list(hits.items())[:6]]})
+    found.sort(key=lambda f: -f["sources"])
+    # de-duplicate overlapping terms (e.g. "Schumer" and "Chuck Schumer")
+    def sig(term):
+        return {w for w in re.findall(r"[a-z0-9']+", term.lower()) if len(w) > 2 and w not in STOP}
+    out = []
+    for f in found:
+        fs = sig(f["term"])
+        if not any(len(fs & sig(g["term"])) >= min(2, len(fs)) for g in out):
+            out.append(f)
+    return out[:6]
+
+
+def main(out_path):
+    started = now_iso()
+    t0 = time.time()
+    results = {}
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        futs = {pool.submit(run_one, k): k for k in JOBS}
+        done, pending = wait(futs, timeout=RUN_BUDGET)
+        for f in done:
+            k, r = f.result()
+            results[k] = r
+        for f in pending:
+            k = futs[f]
+            results[k] = {"label": JOBS[k][0], "items": [], "ok": False,
+                          "reason": "timed out this cycle"}
+    # derived: news-related X items, labelled as coming from the general list
+    if results.get("x", {}).get("ok"):
+        xn = S.x_news_from(results["x"]["items"])
+        results["x_news"] = {"label": "X — news-related (from the general US list)",
+                             "items": xn, "ok": bool(xn),
+                             **({} if xn else {"reason": "no news-related items in the list"})}
+    # manual entries (e.g. #1 cable news show) maintained in data/manual.json
+    manual = {}
+    try:
+        manual = json.load(open(os.path.join(ROOT, "data", "manual.json")))
+    except Exception:
+        pass
+    cable = manual.get("cable_news_no1")
+    if cable and cable.get("title") and cable.get("url"):
+        results["t_cable"] = {"label": "#1 cable news show", "ok": True,
+                              "items": [{"title": cable["title"], "url": cable["url"],
+                                         "meta": cable.get("meta", "")}],
+                              "manual": True, "as_of": cable.get("as_of")}
+    notes = manual.get("notes", {})
+    for k, note in notes.items():
+        if k in results:
+            results[k]["note"] = note
+
+    def section(order):
+        return [dict(key=k, **results[k]) for k in order if k in results]
+
+    omitted = [{"source": r["label"], "reason": r.get("reason", "")}
+               for k, r in results.items() if not r.get("ok")]
+    snap = {
+        "version": 1,
+        "started_at": started,
+        "finished_at": now_iso(),
+        "duration_s": round(time.time() - t0, 1),
+        "everywhere": everywhere({k: r for k, r in results.items() if r.get("ok")}),
+        "news": section(NEWS_ORDER),
+        "trends": section(TREND_ORDER),
+        "boards": section(BOARD_ORDER),
+        "touchstones": section(TOUCH_ORDER),
+        "omitted": omitted,
+        "run": {"status": "ok"},
+    }
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    with open(out_path, "w") as f:
+        json.dump(snap, f, ensure_ascii=False, indent=1)
+    ok = sum(1 for r in results.values() if r.get("ok"))
+    print(f"Snapshot written: {ok}/{len(results)} sources OK in {snap['duration_s']}s")
+    for o in omitted:
+        print(f"  OMITTED {o['source']}: {o['reason']}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "site", "snapshot.json"))

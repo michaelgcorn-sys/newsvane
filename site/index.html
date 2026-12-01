@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NewsVane — What everyone's talking about</title>
+<meta name="description" content="The last four hours of American conversation in one read: what every major newsroom is leading with and what's climbing on X, Google, Reddit, TikTok and YouTube.">
+<meta name="theme-color" content="#f5f1e8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NewsVane">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="mast-row">
+    <div class="brand">
+      <img class="vane" src="icon.svg" alt="">
+      <span class="wordmark">NewsVane</span>
+    </div>
+    <div class="status">
+      <span id="age" class="age">Loading…</span>
+      <button id="refresh" class="refresh" type="button">Refresh</button>
+    </div>
+  </div>
+  <div id="banner" class="banner" hidden></div>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="kicker"><span class="dot"></span>Cultural pulse · United States · Live</p>
+    <h1>What everyone's talking about</h1>
+    <p class="dek">The last four hours of American conversation in one read: the stories leading every major newsroom, what's climbing on X, Google, Reddit, TikTok and YouTube right now, and the No. 1 touchstones anchoring the culture this week.</p>
+    <div class="howto" id="howto"></div>
+    <nav class="chips" aria-label="Sections">
+      <a href="#everywhere">Everywhere</a>
+      <a href="#news">Newsroom tops</a>
+      <a href="#trends">Trending now</a>
+      <a href="#boards">Watching, hearing &amp; reading</a>
+      <a href="#touchstones">No. 1 touchstones</a>
+    </nav>
+    <input id="filter" class="filter" type="search" placeholder="Filter everything on the page — try a name, a team, a show…" aria-label="Filter headlines">
+  </section>
+
+  <section id="everywhere" class="block">
+    <h2>Showing up everywhere</h2>
+    <p class="sub">Topics trending on several independent sources at once right now.</p>
+    <div id="everywhere-body" class="grid grid-3"></div>
+  </section>
+
+  <section id="news" class="block">
+    <h2>Newsroom tops</h2>
+    <p class="sub">What each outlet is leading with, taken from its own homepage, in the order it appears there.</p>
+    <div id="news-body" class="grid grid-news"></div>
+  </section>
+
+  <section id="trends" class="block">
+    <h2>Trending now</h2>
+    <p class="sub">Search, social and sound trends: the actual topics, posts and sounds.</p>
+    <div id="trends-body" class="grid grid-3"></div>
+  </section>
+
+  <section id="boards" class="block">
+    <h2>Watching, hearing &amp; reading</h2>
+    <p class="sub">The boards that show what people are actually playing, streaming and reading.</p>
+    <div id="boards-body" class="grid grid-3"></div>
+  </section>
+
+  <section id="touchstones" class="block">
+    <h2>No. 1 touchstones</h2>
+    <p class="sub">Reference points for the culture right now. These charts move daily or weekly, not hourly.</p>
+    <div id="touchstones-body" class="grid grid-touch"></div>
+  </section>
+
+  <section class="block omitted" id="omitted-block" hidden>
+    <h3>Left out this cycle</h3>
+    <p class="sub">These sources blocked the automated check or didn't respond, so they're omitted rather than filled with old or guessed data.</p>
+    <ul id="omitted"></ul>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Every item links to its source. Refreshes automatically every 30 minutes. Content belongs to the linked publishers and platforms.</p>
+</footer>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

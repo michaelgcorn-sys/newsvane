@@ -1,0 +1,76 @@
+name: Refresh NewsVane
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"     # every 30 minutes (GitHub may start runs a few minutes late)
+  workflow_dispatch: {}        # "Run workflow" button + the public Refresh trigger
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Run-window rule: only one refresh at a time, and a NEW run always replaces an
+# old one. A stuck run can never block later cycles.
+concurrency:
+  group: newsvane-refresh
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20        # a run past 20 minutes is abandoned
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Collect all sources
+        timeout-minutes: 15
+        env:
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+          TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
+          TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
+        run: |
+          mkdir -p _site
+          cp -r site/. _site/
+          python collector/collect.py _site/snapshot.json
+
+      # If collection failed or timed out: keep the last good snapshot online
+      # but flag the failure on the page, so the page never silently goes stale.
+      - name: Mark failed run on the page
+        if: failure()
+        run: |
+          mkdir -p _site && cp -r site/. _site/
+          curl -fsSL "${{ steps.pages.outputs.base_url }}/snapshot.json?t=$(date +%s)" -o _site/snapshot.json || echo '{}' > _site/snapshot.json
+          python - <<'PY'
+          import json, datetime
+          p = "_site/snapshot.json"
+          s = json.load(open(p))
+          s.setdefault("run", {})
+          s["run"]["last_run_failed"] = True
+          s["run"]["failed_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+          json.dump(s, open(p, "w"))
+          PY
+
+      - uses: actions/upload-pages-artifact@v3
+        if: success() || failure()
+        with:
+          path: _site
+
+      - id: deploy
+        if: success() || failure()
+        uses: actions/deploy-pages@v4

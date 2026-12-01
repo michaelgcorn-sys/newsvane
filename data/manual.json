@@ -1,0 +1,12 @@
+{
+  "_readme": "Hand-maintained entries. Edit on GitHub (pencil icon) and commit; the next refresh picks them up. Set a field to null to hide it.",
+  "cable_news_no1": {
+    "title": "",
+    "url": "",
+    "meta": "#1 cable news program (Nielsen, total viewers)",
+    "as_of": ""
+  },
+  "notes": {
+    "t_game": "Steam-based. GTA 6 (released Nov 19, 2026) is PS5/Xbox only with no PC version, so it can't appear on Steam's chart."
+  }
+}
