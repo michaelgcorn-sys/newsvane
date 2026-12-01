@@ -125,11 +125,15 @@ def drudge():
 # =========================================================================
 
 def google_trends():
+    """Google Trends 'Trending now' (US). Kept in Google's order, which is
+    newest-first, with the time each trend started."""
+    from email.utils import parsedate_to_datetime
+    from zoneinfo import ZoneInfo
     xml = get("https://trends.google.com/trending/rss?geo=US", allow_wall_check=False)
     out = []
     for it in rss_items(xml):
         el = it["el"]
-        traffic, news_title, news_url = "", None, None
+        traffic, news_title, news_url, started = "", None, None, ""
         for ch in el.iter():
             tag = ch.tag.split("}")[-1]
             if tag == "approx_traffic":
@@ -138,14 +142,17 @@ def google_trends():
                 news_title = clean(ch.text)
             elif tag == "news_item_url" and not news_url:
                 news_url = (ch.text or "").strip()
+            elif tag == "pubDate" and ch.text:
+                try:
+                    started = parsedate_to_datetime(ch.text).astimezone(
+                        ZoneInfo("America/New_York")).strftime("%-I:%M %p ET")
+                except Exception:
+                    started = ""
         term = clean(it["title"])
-        out.append({"title": term, "url": search_url("gtrends", term),
-                    "meta": f"{traffic} searches" if traffic else "",
-                    "related": {"title": news_title, "url": news_url} if news_url else None,
-                    "_traffic": int(re.sub(r"\D", "", traffic) or 0)})
-    out.sort(key=lambda x: -x["_traffic"])
-    for o in out:
-        o.pop("_traffic")
+        meta = " · ".join(x for x in [f"started {started}" if started else "",
+                                       f"{traffic} searches" if traffic else ""] if x)
+        out.append({"title": term, "url": search_url("gtrends", term), "meta": meta,
+                    "related": {"title": news_title, "url": news_url} if news_url else None})
     return finalize(out, 12)
 
 
