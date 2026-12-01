@@ -303,6 +303,10 @@ def youtube_trending():
 
 def _kworb_spotify(n):
     s = soup(get("https://kworb.net/spotify/country/us_daily.html"))
+    head = s.select_one("span.pagetitle") or s
+    m = re.search(r"(20\d\d)/(\d\d)/(\d\d)", head.get_text())
+    day = dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%b %-d") if m else None
+    when = f"streams on {day}" if day else "daily streams"
     out = []
     for tr in s.select("table tbody tr"):
         tds = tr.find_all("td")
@@ -314,7 +318,7 @@ def _kworb_spotify(n):
         name = (f"{clean(a.get_text())} — {clean(artist.get_text())}" if artist
                 else clean(tds[2].get_text()))
         out.append({"title": name, "url": f"https://open.spotify.com/track/{tid}",
-                    "meta": f"#{clean(tds[0].get_text())} · {clean(tds[6].get_text())} streams yesterday"})
+                    "meta": f"#{clean(tds[0].get_text())} · {clean(tds[6].get_text())} {when}"})
     return finalize(out, n)
 
 
