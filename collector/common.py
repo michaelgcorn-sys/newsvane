@@ -32,7 +32,10 @@ BOT_WALL_MARKERS = ("just a moment", "cf-chl", "access denied", "captcha",
 
 
 def get(url, *, json=False, headers=None, allow_wall_check=True):
-    r = _session.get(url, timeout=TIMEOUT, headers=headers or {})
+    try:
+        r = _session.get(url, timeout=TIMEOUT, headers=headers or {})
+    except (requests.Timeout, requests.ConnectionError) as e:
+        raise Blocked(f"no response ({type(e).__name__})")
     if r.status_code in (401, 403, 429, 202) or (r.status_code == 200 and not r.content):
         raise Blocked(f"HTTP {r.status_code}")
     if r.status_code >= 400:
