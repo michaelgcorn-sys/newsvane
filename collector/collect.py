@@ -77,10 +77,11 @@ if os.environ.get("REDDIT_CLIENT_ID") and os.environ.get("REDDIT_CLIENT_SECRET")
 
 NEWS_GROUPS = [
     ("Drudge, tabloids & biggest audiences", ["drudge", "nypost", "dailymail", "yahoo", "people", "tmz"]),
-    ("TV & radio networks", ["fox", "cnn", "nbc", "abc", "cbs", "newsnation", "npr"]),
+    ("TV & radio networks", ["fox", "cnn", "nbc", "abc", "cbs", "newsnation", "npr", "cnbc", "foxbiz"]),
     ("Wires & national papers", ["ap", "reuters", "nyt", "wapo", "wsj", "bloomberg", "usatoday", "lat",
                                  "guardian", "bbc"]),
-    ("Politics", ["politico", "axios", "thehill", "wtimes", "redstate", "breitbart", "newsmax"]),
+    ("Politics", ["politico", "axios", "semafor", "thehill", "huffpost", "wtimes", "redstate", "breitbart",
+                  "dailywire", "newsmax"]),
 ]
 NEWS_ORDER = [k for _, ks in NEWS_GROUPS for k in ks]
 NEWS_GROUP_OF = {k: g for g, ks in NEWS_GROUPS for k in ks}

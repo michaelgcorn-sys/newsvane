@@ -102,6 +102,10 @@ NEWS_OUTLETS = [
     ("breitbart", "Breitbart", "https://www.breitbart.com/", r"breitbart\.com/[a-z-]+/20\d\d/\d\d/\d\d/[a-z0-9-]+/?$", None),
     ("tmz", "TMZ", "https://www.tmz.com/", r"tmz\.com/20\d\d/\d\d/\d\d/[a-z0-9-]+/?$", None),
     ("yahoo", "Yahoo News", "https://news.yahoo.com/", r"yahoo\.com/news/[a-z-]+/articles?/[a-z0-9-]+\.html$", None),
+    ("foxbiz", "Fox Business", "https://www.foxbusiness.com/", r"foxbusiness\.com/[a-z-]+/[a-z0-9-]{15,}$", None),
+    ("semafor", "Semafor", "https://www.semafor.com/", r"semafor\.com/article/\d\d/\d\d/20\d\d/[a-z0-9-]+$", None),
+    ("huffpost", "HuffPost", "https://www.huffpost.com/", r"huffpost\.com/entry/[a-z0-9-]+_n_[0-9a-f]+$", None),
+    ("dailywire", "Daily Wire", "https://www.dailywire.com/", r"dailywire\.com/news/[a-z0-9-]{12,}$", None),
 ]
 
 
@@ -572,6 +576,7 @@ GN_ONLY = [
     ("axios", "Axios", "axios.com"),
     ("newsmax", "Newsmax", "newsmax.com"),
     ("people", "People", "people.com"),
+    ("cnbc", "CNBC", "cnbc.com"),
 ]
 
 GN_SKIP_URL = re.compile(r"/(opinion|commentisfree|newsletters?|video|videos|podcasts?|live-?blog)/", re.I)
