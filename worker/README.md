@@ -1,5 +1,7 @@
 # Refresh trigger + backup clock (Cloudflare Worker, free)
 
+Live at https://summer-boat-652a.michaelgcorn.workers.dev (Cloudflare Worker "summer-boat-652a", cron 7,37 * * * *).
+
 Without this, the Refresh button reloads the newest snapshot and the full
 re-check runs automatically every 30 minutes. With it, Refresh starts a new
 re-check right away (rate-limited to once per 10 minutes).
