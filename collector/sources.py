@@ -328,7 +328,27 @@ def youtube_trending():
                         "meta": f"#{el.get('position')} · " + clean(el.get("description"))})
         if out:
             break
+    if not out:
+        return youtube_kworb()
     return finalize(out, 10)
+
+
+def youtube_kworb(n=10):
+    """Backup: Kworb's YouTube trending chart for the US."""
+    s = soup(get("https://kworb.net/youtube/trending/us.html"))
+    out = []
+    for tr in s.select("table tbody tr"):
+        a = tr.find("a", href=re.compile(r"youtu\.?be"))
+        tds = tr.find_all("td")
+        if not a:
+            continue
+        m = re.search(r"(?:youtu\.be/|v=)([A-Za-z0-9_-]{11})", a["href"])
+        if not m:
+            continue
+        out.append({"title": clean(a.get_text()) or clean(tds[2].get_text() if len(tds) > 2 else ""),
+                    "url": f"https://www.youtube.com/watch?v={m.group(1)}",
+                    "meta": f"#{clean(tds[0].get_text())} trending in the US (Kworb)"})
+    return finalize(out, n)
 
 
 def _kworb_spotify(n):
