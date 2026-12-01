@@ -73,8 +73,8 @@ JOBS.update({
 if os.environ.get("REDDIT_CLIENT_ID") and os.environ.get("REDDIT_CLIENT_SECRET"):
     JOBS["reddit"] = ("Reddit — top posts this hour", S.reddit)
 
-NEWS_ORDER = ["drudge", "fox", "cnn", "nyt", "wapo", "lat", "wtimes", "nbc", "redstate",
-              "newsnation", "ap"]
+NEWS_ORDER = ["drudge", "fox", "cnn", "nyt", "wapo", "nypost", "dailymail", "lat", "wtimes",
+              "nbc", "redstate", "newsnation", "ap"]
 TREND_ORDER = ["google_trends", "x", "x_news", "bluesky", "reddit", "tiktok", "polymarket"]
 WATCH_ORDER = ["nielsen_streaming", "streaming", "nielsen_tv", "box_office", "rt", "itunes",
                "youtube", "twitch"]

@@ -86,6 +86,9 @@ NEWS_OUTLETS = [
      r"newsnationnow\.com/[a-z0-9-]+/(?:[a-z0-9-]+/)*[a-z0-9-]{20,}/?$",
      "https://www.newsnationnow.com/feed/"),
     ("ap", "AP News", "https://apnews.com/", r"apnews\.com/article/", None),
+    ("nypost", "New York Post", "https://nypost.com/", r"nypost\.com/20\d\d/\d\d/\d\d/(?:[a-z0-9-]+/)+$", None),
+    ("dailymail", "Daily Mail (US)", "https://www.dailymail.co.uk/ushome/index.html",
+     r"dailymail\.co\.uk/[a-z/]+/article-\d+/[^/]+\.html$", None),
 ]
 
 
@@ -99,7 +102,9 @@ def make_outlet(base, pattern, feed):
     return fn
 
 
-def drudge():
+def drudge(n_more=7):
+    """Drudge splash plus the top headlines in page order (the top-left
+    items above the splash, then the first column stories)."""
     s = soup(get("https://www.drudgereport.com/"))
     best, best_size = None, -1
     for f in s.find_all("font", size=True):
@@ -113,11 +118,23 @@ def drudge():
     if not best:
         raise Empty("splash headline not found")
     f, a = best
-    title = clean(f.get_text(" ", strip=True))
-    url = a["href"].strip()
-    # strip tracking query noise but keep paywall-unlock codes intact
-    return finalize([{"title": title.title() if title.isupper() else title,
-                      "url": url, "meta": "splash"}], 1)
+    splash_title = clean(f.get_text(" ", strip=True))
+    splash_url = a["href"].strip()
+    splash_links = {x["href"].strip() for x in f.find_all("a", href=True)} | {splash_url}
+    items = [{"title": splash_title.title() if splash_title.isupper() else splash_title,
+              "url": splash_url, "meta": "splash"}]
+    seen = set(splash_links)
+    for x in s.find_all("a", href=True):
+        href = x["href"].strip()
+        title = clean(x.get_text(" ", strip=True)).rstrip(". ")
+        if (href in seen or not href.startswith("http") or "drudgereport.com" in href
+                or len(title.split()) < 3):
+            continue
+        seen.add(href)
+        items.append({"title": title, "url": href, "meta": "top headline"})
+        if len(items) >= 1 + n_more:
+            break
+    return finalize(items, 1 + n_more)
 
 
 # =========================================================================
