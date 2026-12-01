@@ -65,7 +65,7 @@ export default {
       method: "POST",
       body: JSON.stringify({ ref: "main" }),
     });
-    if (r.status !== 204) {
+    if (!r.ok) {
       return new Response(JSON.stringify({ error: "Couldn't start the refresh." }), { status: 502, headers: cors });
     }
     return new Response('{"ok":true}', { headers: cors });
