@@ -68,7 +68,8 @@
     }
     fill("news-body", snap.news, "news");
     fill("trends-body", snap.trends);
-    fill("boards-body", snap.boards);
+    fill("watching-body", snap.watching || snap.boards);
+    fill("reading-body", snap.reading);
 
     var t = (snap.touchstones || []).filter(function (b) { return b.ok && b.items.length; });
     $("touchstones-body").innerHTML = t.map(function (b) {

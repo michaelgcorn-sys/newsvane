@@ -31,33 +31,55 @@ def now_iso():
 
 
 JOBS = {"drudge": ("Drudge Report", S.drudge)}
+GN_SITES = {"ap": "apnews.com", "wtimes": "washingtontimes.com"}
 for key, label, base, pat, feed in S.NEWS_OUTLETS:
-    JOBS[key] = (label, S.make_outlet(base, pat, feed))
+    if key in GN_SITES:
+        JOBS[key] = (label, S.make_outlet_gn(base, pat, GN_SITES[key]))
+    else:
+        JOBS[key] = (label, S.make_outlet(base, pat, feed))
 JOBS.update({
+    # trends & social
     "google_trends": ("Google Trends — trending now", S.google_trends),
     "x": ("X (Twitter) trends — US", S.x_trends),
     "bluesky": ("Bluesky trending", S.bluesky),
-    "reddit": ("Reddit — top posts this hour", S.reddit),
     "tiktok": ("TikTok trending sounds — US", S.tiktok_sounds),
+    "polymarket": ("Prediction markets — most traded, 24h", S.polymarket),
+    # watching
+    "nielsen_streaming": ("Streaming Top 10 — all platforms (Nielsen)", S.nielsen_streaming),
+    "streaming": ("Netflix Top 10 — US this week", S.streaming_top10),
+    "nielsen_tv": ("TV Top 10 — broadcast & cable (Nielsen)", S.nielsen_linear),
+    "box_office": ("Weekend box office", S.box_office_weekend),
+    "rt": ("Most popular movies — Rotten Tomatoes", S.rotten_tomatoes),
+    "itunes": ("Top movie purchases & rentals — iTunes", S.itunes_movies),
     "youtube": ("YouTube — most viewed today", S.youtube_trending),
+    "twitch": ("Twitch — most watched streamers", S.twitch_metrics),
+    # reading, listening, playing
+    "books": ("Best-selling books — Circana BookScan (PW) + Apple Books", S.books),
+    "billboard": ("Billboard Hot 100", S.billboard_hot100),
     "music": ("Spotify US — daily top songs", S.music),
-    "wikipedia": ("Wikipedia — most read", S.wikipedia),
-    "streaming": ("Streaming Top 10 — Netflix US", S.streaming_top10),
-    "twitch": ("Twitch — live now", S.twitch_live),
-    "movies": ("IMDb MOVIEmeter", S.imdb_moviemeter),
     "podcasts": ("Podcast charts — Spotify & Apple", S.podcasts),
+    "games": ("Video games Top 10 — console & PC", S.nielsen_games),
+    "wikipedia": ("Wikipedia — most read", S.wikipedia),
+    # touchstones
     "t_movie": ("#1 movie", S.touch_movie),
-    "t_game": ("#1 video game", S.touch_game),
-    "t_song": ("#1 song", S.touch_song),
+    "t_book": ("#1 book", S.touch_book),
+    "t_streaming": ("#1 streaming show", S.touch_streaming),
+    "t_tv": ("#1 on TV", S.touch_broadcast),
+    "t_song": ("#1 song", S.touch_song_billboard),
+    "t_game": ("#1 video game", S.touch_game_nielsen),
     "t_podcast": ("#1 podcast", S.touch_podcast),
-    "t_tv": ("#1 TV show", S.touch_tv),
 })
+# Reddit closed self-service API keys in Nov 2025; runs only if approved keys exist.
+if os.environ.get("REDDIT_CLIENT_ID") and os.environ.get("REDDIT_CLIENT_SECRET"):
+    JOBS["reddit"] = ("Reddit — top posts this hour", S.reddit)
 
 NEWS_ORDER = ["drudge", "fox", "cnn", "nyt", "wapo", "lat", "wtimes", "nbc", "redstate",
               "newsnation", "ap"]
-TREND_ORDER = ["google_trends", "x", "x_news", "bluesky", "reddit", "tiktok"]
-BOARD_ORDER = ["youtube", "music", "wikipedia", "streaming", "twitch", "movies", "podcasts"]
-TOUCH_ORDER = ["t_movie", "t_game", "t_song", "t_podcast", "t_tv", "t_cable"]
+TREND_ORDER = ["google_trends", "x", "x_news", "bluesky", "reddit", "tiktok", "polymarket"]
+WATCH_ORDER = ["nielsen_streaming", "streaming", "nielsen_tv", "box_office", "rt", "itunes",
+               "youtube", "twitch"]
+READ_ORDER = ["books", "billboard", "music", "podcasts", "games", "wikipedia"]
+TOUCH_ORDER = ["t_movie", "t_book", "t_streaming", "t_tv", "t_song", "t_game", "t_podcast", "t_cable"]
 
 
 def run_one(key):
@@ -178,7 +200,8 @@ def main(out_path):
         "everywhere": everywhere({k: r for k, r in results.items() if r.get("ok")}),
         "news": section(NEWS_ORDER),
         "trends": section(TREND_ORDER),
-        "boards": section(BOARD_ORDER),
+        "watching": section(WATCH_ORDER),
+        "reading": section(READ_ORDER),
         "touchstones": section(TOUCH_ORDER),
         "omitted": omitted,
         "run": {"status": "ok"},

@@ -473,3 +473,322 @@ def touch_tv():
     name = clean(re.sub(r"^\d+\s*", "", td.get_text(" ", strip=True)))
     return finalize([{"title": name, "url": search_url("netflix", name),
                       "meta": "#1 show on Netflix US this week"}], 1)
+
+
+# =========================================================================
+# ADDED: Google News route for outlets that block (AP, Washington Times)
+# =========================================================================
+
+def google_news_top(site, n=2, label="via Google News (homepage blocked)"):
+    """Latest stories from one outlet via Google News' public RSS. Each Google
+    link is resolved to the outlet's own story URL (the item itself)."""
+    from googlenewsdecoder import gnewsdecoder
+    xml = get(f"https://news.google.com/rss/search?q=site:{site}+when:4h&hl=en-US&gl=US&ceid=US:en",
+              allow_wall_check=False)
+    out = []
+    for it in rss_items(xml)[:12]:
+        title = re.sub(r"\s+-\s+[^-]+$", "", clean(it["title"]))  # drop " - Outlet"
+        if re.match(r"(letter to the editor|opinion|editorial|photos?:|video:)", title, re.I):
+            continue
+        try:
+            r = gnewsdecoder(it["link"], interval=0)
+        except Exception:
+            continue
+        url = r.get("decoded_url") if isinstance(r, dict) and (r.get("success") or r.get("status")) else None
+        if url and site in url:
+            out.append({"title": title, "url": url.split("?")[0], "meta": label})
+        if len(out) >= n:
+            break
+    return finalize(out, n)
+
+
+def make_outlet_gn(base, pattern, site):
+    def fn():
+        try:
+            return homepage_top(base, pattern)
+        except (Blocked, Empty):
+            return google_news_top(site)
+    return fn
+
+
+# =========================================================================
+# ADDED: Nielsen weekly Top 10s (streaming, linear TV, video games)
+# =========================================================================
+
+_NIELSEN = {}
+
+
+def _nielsen_tables():
+    if "t" not in _NIELSEN:
+        s = soup(get("https://www.nielsen.com/data-center/top-ten/"))
+        tables = []
+        for tb in s.find_all("table"):
+            heading = tb.find_previous(string=re.compile(r"(Week|Nov|Dec|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct)\.?\s.*20\d\d"))
+            rows = [[clean(td.get_text(" ", strip=True)) for td in tr.find_all(["td", "th"])]
+                    for tr in tb.find_all("tr")]
+            tables.append({"rows": rows, "when": clean(heading) if heading else ""})
+        _NIELSEN["t"] = tables
+    return _NIELSEN["t"]
+
+
+def _nielsen_find(header_has, first_col_test=None, skip=0):
+    """Find the n-th Nielsen table whose header row contains header_has."""
+    hits = [t for t in _nielsen_tables() if t["rows"] and header_has in " ".join(t["rows"][0]).upper()]
+    if first_col_test:
+        hits = [t for t in hits if len(t["rows"]) > 1 and first_col_test(t)]
+    if len(hits) <= skip:
+        raise Empty(f"Nielsen table '{header_has}' not found")
+    return hits[skip]
+
+
+def _week(t):
+    w = re.sub(r"^Week (of|ended)\s*", "", t["when"]).split("|")[0].strip()
+    return w
+
+
+def nielsen_streaming(n=10):
+    t = _nielsen_find("STREAMING PROVIDER")  # first = Overall
+    out = []
+    for r in t["rows"][1:]:
+        if len(r) < 3:
+            continue
+        name, rank, mins = r[0], r[1], r[2]
+        prov = r[-1]
+        out.append({"title": name, "url": search_url("justwatch", name),
+                    "meta": f"#{rank} · {mins}M minutes · {prov} · week of {_week(t)}"})
+    return finalize(out, n)
+
+
+ACRO = {"CBS", "NBC", "ABC", "FOX", "ESPN", "NFL", "NBA", "NHL", "MLB", "CNN", "HGTV", "TNT", "TBS",
+        "FS1", "NCAA", "SEC", "ACC", "UFC", "WWE", "AMC", "TLC", "USA", "PBS", "HBO", "BET", "MSNBC",
+        "CNBC", "ESPN2", "MTV", "VH1", "II", "III", "IV", "SNL", "NCIS", "FBI", "CSI", "TV"}
+
+
+def _tv_case(s):
+    words = []
+    for w in s.split():
+        core = re.sub(r"[^A-Za-z0-9]", "", w).upper()
+        if core in ACRO:
+            words.append(w.upper())
+        elif w.upper() in ("VS.", "VS"):
+            words.append("vs.")
+        else:
+            words.append(w.capitalize() if w.isupper() else w)
+    return " ".join(words)
+
+
+def nielsen_linear(n=10):
+    t = _nielsen_find("VIEWERS P2+")  # first = Total (broadcast + cable + syndication)
+    out = []
+    for r in t["rows"][1:]:
+        if len(r) < 3:
+            continue
+        name = _tv_case(r[0])
+        out.append({"title": name, "url": search_url("google", f"{name} {r[-1]}"),
+                    "meta": f"#{r[1]} · {r[2]}K viewers · {r[-1]} · week of {_week(t)}"})
+    return finalize(out, n)
+
+
+def nielsen_games(n=10):
+    t = _nielsen_find("PREVIOUS WEEK")
+    out = []
+    for r in t["rows"][1:]:
+        if len(r) < 2:
+            continue
+        out.append({"title": r[0], "url": search_url("google", f"{r[0]} video game"),
+                    "meta": f"#{r[1]} console & PC · last week #{r[2] if len(r) > 2 else '—'} · week ended {_week(t)}"})
+    return finalize(out, n)
+
+
+# =========================================================================
+# ADDED: books, movies, music, streaming culture boards
+# =========================================================================
+
+def books_pw(n=10):
+    """Publishers Weekly Top 10 — Circana BookScan unit sales, all formats."""
+    html_text = get("https://www.publishersweekly.com/pw/nielsen/top100.html")
+    s = soup(html_text)
+    week = re.search(r"for the week ended ([A-Z][a-z]+\.? \d+, 20\d\d)", html_text)
+    week = week.group(1) if week else ""
+    out = []
+    for tr in s.select("table tr"):
+        t = tr.select_one(".nielsen-booktitle")
+        if not t:
+            continue
+        title = re.sub(r"\s*\((?:Special|Deluxe|Collector).*?\)", "", clean(t.get_text()))
+        if len(title) > 55:
+            parts, acc = title.split(":"), ""
+            for part in parts:
+                nxt = (acc + ":" + part) if acc else part
+                if len(nxt) > 55 and acc:
+                    break
+                acc = nxt
+            title = acc.strip()
+        info = tr.select_one(".nielsen-bookinfo")
+        divs = info.find_all("div", recursive=False) if info else []
+        author = clean(divs[1].get_text()).split(",")[0] if len(divs) > 1 else ""
+        isbn = re.search(r"97[89]-?\d[\d-]{9,15}", tr.get_text())
+        units = tr.select_one(".nielsen-small-info")
+        units = re.search(r"UNITS SOLD:\s*([\d,]+)", units.get_text()) if units else None
+        if not isbn:
+            continue
+        isbn = isbn.group(0).replace("-", "")
+        rank = clean(tr.select_one(".nielsen-rank").get_text())
+        out.append({"title": f"{title} — {author}" if author else title,
+                    "url": f"https://bookshop.org/book/{isbn}",
+                    "meta": f"#{rank} · {units.group(1) if units else '?'} copies sold" +
+                            (f" · week ended {week}" if week else "")})
+    return finalize(out, n)
+
+
+def books_apple(n=5):
+    d = get("https://rss.applemarketingtools.com/api/v2/us/books/top-paid/10/books.json", json=True)
+    out = [{"title": f"{r['name']} — {r.get('artistName', '')}", "url": r["url"],
+            "meta": f"Apple Books #{i} paid"} for i, r in enumerate(d["feed"]["results"], 1)]
+    return finalize(out, n)
+
+
+def books():
+    pw = books_pw(10)
+    try:
+        ap = books_apple(5)
+    except Exception:
+        ap = []
+    return pw + ap
+
+
+def billboard_hot100(n=10):
+    html_text = get("https://www.billboard.com/charts/hot-100/")
+    s = soup(html_text)
+    week = re.search(r"Week of ([A-Z][a-z]+ \d+, 20\d\d)", html_text)
+    out = []
+    for i, row in enumerate(s.select("ul.o-chart-results-list-row"), 1):
+        t = row.select_one("h3#title-of-a-story")
+        if not t:
+            continue
+        a = t.find_next("span")
+        song, artist = clean(t.get_text()), clean(a.get_text()) if a else ""
+        out.append({"title": f"{song} — {artist}",
+                    "url": "https://open.spotify.com/search/" + quote_plus(f"{song} {artist}").replace("+", "%20"),
+                    "meta": f"Hot 100 #{i}" + (f" · week of {week.group(1)}" if week else "")})
+    return finalize(out, n)
+
+
+def itunes_movies(n=10):
+    d = get("https://itunes.apple.com/us/rss/topmovies/limit=10/json", json=True)
+    out = []
+    for i, e in enumerate(d["feed"]["entry"], 1):
+        link = e["link"]
+        link = link if isinstance(link, dict) else link[0]
+        out.append({"title": e["im:name"]["label"], "url": link["attributes"]["href"].split("?")[0],
+                    "meta": f"#{i} digital purchase/rental · {e.get('im:price', {}).get('label', '')}"})
+    return finalize(out, n)
+
+
+def box_office_weekend(n=10):
+    s = soup(get("https://www.the-numbers.com/weekend-box-office-chart"))
+    out = []
+    for tr in s.find_all("tr"):
+        a = tr.find("a", href=re.compile(r"^/movie/"))
+        tds = tr.find_all("td")
+        if not (a and len(tds) >= 4):
+            continue
+        gross = next((clean(t.get_text()) for t in tds if "$" in t.get_text()), "")
+        out.append({"title": clean(a.get_text()), "url": absolutize("https://www.the-numbers.com/", a["href"]),
+                    "meta": f"#{clean(tds[0].get_text())} · {gross} weekend"})
+    return finalize(out, n)
+
+
+def rotten_tomatoes():
+    out = []
+    for kind, path in (("In theaters", "movies_in_theaters"), ("At home", "movies_at_home")):
+        s = soup(get(f"https://www.rottentomatoes.com/browse/{path}/sort:popular"))
+        for i, tile in enumerate(s.select('div.flex-container'), 1):
+            p = tile.select_one('[data-qa="discovery-media-list-item"]')
+            t = tile.select_one('[data-qa="discovery-media-list-item-title"]')
+            if not (p and t and p.get("media-url")):
+                continue
+            score = tile.select_one('[slot="criticsScore"]')
+            sc = clean(score.get_text()) if score else ""
+            out.append({"title": clean(t.get_text()),
+                        "url": "https://www.rottentomatoes.com" + p["media-url"],
+                        "meta": f"{kind} #{i}" + (f" · {sc} critics" if sc else ""),
+                        "_k": kind})
+            if sum(1 for o in out if o["_k"] == kind) >= 5:
+                break
+    for o in out:
+        o.pop("_k")
+    return finalize(out, 10)
+
+
+def twitch_metrics(n=8):
+    s = soup(get("https://www.twitchmetrics.net/channels/viewership"))
+    out, seen = [], set()
+    for li in s.select("li.list-group-item"):
+        a = li.find("a", href=re.compile(r"^/c/\d+-"))
+        if not a:
+            continue
+        login = a["href"].split("-", 1)[1]
+        if login in seen:
+            continue
+        seen.add(login)
+        txt = li.get_text(" | ", strip=True)
+        game = re.search(r"\|\s*(?:EN|ES|PT|FR|DE|KO|JA|RU)\s*\|\s*([^|]+)\|", txt)
+        out.append({"title": login, "url": f"https://www.twitch.tv/{login}",
+                    "meta": "most watched this month" + (f" · {game.group(1).strip()}" if game else "")})
+    for it in out:
+        name = next((clean(x.get_text()) for x in s.find_all("a", href=re.compile(rf"-{re.escape(it['title'])}$"))
+                     if clean(x.get_text())), None)
+        if name:
+            it["title"] = name
+    return finalize(out, n)
+
+
+SPORTS_SLUG = re.compile(r"^(nba|nfl|nhl|mlb|ncaa|cbb|cfb|epl|ucl|uel|mls|wnba|atp|wta|ufc|f1|lal|sea|bun|fl1|"
+                         r"ser|tennis|soccer|golf|boxing|nascar)-|-vs-", re.I)
+
+
+def polymarket(n=8):
+    d = get("https://gamma-api.polymarket.com/events?order=volume24hr&ascending=false&closed=false&limit=40",
+            json=True)
+    out = []
+    for e in d:
+        slug = e.get("slug") or ""
+        if SPORTS_SLUG.search(slug) or " vs. " in (e.get("title") or ""):
+            continue
+        vol = float(e.get("volume24hr") or 0)
+        out.append({"title": clean(e.get("title")), "url": f"https://polymarket.com/event/{slug}",
+                    "meta": f"${vol/1e6:,.1f}M traded in 24h" if vol >= 1e6 else f"${vol/1e3:,.0f}K traded in 24h"})
+    return finalize(out, n)
+
+
+# ---- touchstones from the new sources ----
+
+def touch_book():
+    x = books_pw(1)[0]
+    x["meta"] = "#1 best-selling book (Circana BookScan via PW) · " + x["meta"].split("· ", 1)[-1]
+    return [x]
+
+
+def touch_game_nielsen():
+    x = nielsen_games(1)[0]
+    x["meta"] = "#1 video game, console & PC · " + x["meta"].split(" · ", 2)[-1]
+    return [x]
+
+
+def touch_streaming():
+    x = nielsen_streaming(1)[0]
+    x["meta"] = "#1 streaming show, all platforms (Nielsen) · " + x["meta"].split(" · ", 1)[-1]
+    return [x]
+
+
+def touch_broadcast():
+    x = nielsen_linear(1)[0]
+    x["meta"] = "#1 on TV (broadcast & cable, Nielsen) · " + x["meta"].split(" · ", 1)[-1]
+    return [x]
+
+
+def touch_song_billboard():
+    x = billboard_hot100(1)[0]
+    x["meta"] = "#1 on the Billboard Hot 100 · " + x["meta"].split(" · ", 1)[-1]
+    return [x]

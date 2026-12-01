@@ -39,14 +39,12 @@ TikTok, what people are watching and streaming, and the No. 1 touchstones.
 
 Edit it on GitHub with the pencil icon and commit. The next run picks it up.
 
-## Optional keys (free) that turn on more sources
+## Reddit
 
-Add these in repo Settings → Secrets and variables → Actions:
-
-| Secret | Turns on | Where to get it |
-|---|---|---|
-| `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | Reddit top posts | reddit.com/prefs/apps → create "script" app |
-| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | Twitch live | dev.twitch.tv/console → Register application |
+Reddit closed self-service API access in November 2025. New keys need manual
+approval under its Responsible Builder Policy, and unauthenticated access is
+blocked. The Reddit board turns on automatically only if approved
+`REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET` secrets are added.
 
 ## Instant refresh button (optional)
 
@@ -54,14 +52,16 @@ See `worker/README.md`. Without it, Refresh reloads the newest snapshot.
 
 ## Sources
 
-| Section | Source | Method |
+| Section | Source | Method / cadence |
 |---|---|---|
-| News | Drudge splash, Fox, CNN, NYT, WaPo, LA Times, Washington Times, NBC, RedState, NewsNationNow.com, AP | Homepage, first story links in page order. NYT, Fox and NewsNationNow fall back to their live RSS feed (labelled) when the homepage blocks. AP and WaPo have no fallback and are omitted when blocked. |
-| Trends | Google Trends realtime RSS; X via trends24 (GetDayTrends backup); Bluesky public API; Reddit API; TikTok sounds via Tokchart | |
-| Boards | MostViewed.today (YouTube), Kworb (Spotify US), Wikimedia API (Wikipedia most-read, previous full day), Netflix Top 10 (official), Twitch API, IMDb MOVIEmeter, PodEngine (Spotify) + Apple Podcasts | |
-| Touchstones | The Numbers (weekend box office), Steam most played, Spotify US #1, Apple Podcasts #1, Netflix US TV #1, manual cable news #1 | |
+| News | Drudge splash, Fox, CNN, NYT, WaPo, LA Times, Washington Times, NBC, RedState, NewsNationNow.com, AP | Homepage, first story links in page order. When a homepage blocks: NYT, Fox, NewsNationNow and WaPo use their live RSS feeds, and AP and Washington Times use Google News' public feed resolved to the outlet's own story URL. All fallbacks are labelled on the page. |
+| Trends | Google Trends realtime RSS · X via trends24 (GetDayTrends backup) · Bluesky public API · TikTok sounds via Tokchart · Polymarket most-traded events (sports excluded) | live / hourly |
+| Watching | Nielsen Streaming Top 10, all platforms (weekly, ~3 wk lag) · Netflix Top 10 US (weekly) · Nielsen TV Top 10, broadcast & cable (weekly) · The Numbers weekend box office · Rotten Tomatoes most popular (theaters + at home) · iTunes top movie purchases/rentals · MostViewed.today (YouTube) · TwitchMetrics most-watched streamers | |
+| Reading & listening | Publishers Weekly Top 10 = Circana BookScan unit sales (weekly) + Apple Books top paid · Billboard Hot 100 (weekly) · Kworb Spotify US daily · PodEngine Spotify + Apple Podcasts · Nielsen video games Top 10, console & PC (weekly) · Wikimedia most-read | |
+| Touchstones | #1 movie (weekend box office), #1 book (BookScan), #1 streaming show (Nielsen), #1 on TV (Nielsen), #1 song (Billboard), #1 video game (Nielsen), #1 podcast (Apple), #1 cable news (manual) | |
 
-Not used (no public, working source): X direct, Facebook, NewsWhip, official
-YouTube Trending/Charts, Spotify Charts, TikTok Creative Center songs, Virlo,
-Trakt, Shazam, Letterboxd, JustWatch, Threads (no ranked public list), vidIQ
-(no public page), BookRiot (weekly column, not automated yet).
+Not used: X direct, Facebook, NewsWhip, official YouTube/Spotify charts, TikTok
+Creative Center, Virlo, Trakt, Shazam, Letterboxd, JustWatch charts (need
+JavaScript), IMDb (blocks automated checks; Rotten Tomatoes is used instead),
+Reelgood (blocks), Amazon Charts (no data without JavaScript), NYT Books API
+(needs key; BookScan via PW is the underlying sales data anyway), Threads, vidIQ.

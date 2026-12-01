@@ -100,6 +100,7 @@ def search_url(engine, term):
         "gtrends": f"https://trends.google.com/trends/explore?q={q}&geo=US&date=now%201-d",
         "netflix": f"https://www.netflix.com/search?q={q}",
         "google": f"https://www.google.com/search?q={q}",
+        "justwatch": f"https://www.justwatch.com/us/search?q={q}",
     }[engine]
 
 
