@@ -119,8 +119,18 @@ STOP = {"death", "dies", "dead", "died", "news", "today", "live", "game", "score
         "age", "wife", "husband", "time", "tonight"}
 
 
+def _sig(term):
+    return {w for w in re.findall(r"[a-z0-9']+", term.lower()) if len(w) > 2 and w not in STOP}
+
+
+def _mentions(text, words):
+    return bool(words) and all(re.search(rf"\b{re.escape(w)}\b", text) for w in words)
+
+
 def everywhere(results):
-    """Topics that show up across several independent sources right now."""
+    """Stories trending on several independent sources right now, one card
+    per story: names that point at the same articles (e.g. "Schumer" and
+    "Van Hollen") are merged into a single card."""
     terms = {}
     for k in ("google_trends", "x", "bluesky"):
         for it in results.get(k, {}).get("items", [])[:15]:
@@ -128,36 +138,52 @@ def everywhere(results):
             t = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t)  # #GivingTuesday -> Giving Tuesday
             if len(t) >= 4:
                 terms.setdefault(t.lower(), (t, it))
-    pool = []
-    for k, r in results.items():
-        for it in r.get("items", []):
-            pool.append((k, it))
+    pool = [(k, it) for k, r in results.items() for it in r.get("items", [])]
     found = []
     for low, (term, origin) in terms.items():
-        words = [w for w in re.findall(r"[a-z0-9']+", low) if len(w) > 2 and w not in STOP]
+        words = _sig(low)
         if not words:
             continue
         hits = {}
         for k, it in pool:
             text = (it["title"] + " " + (it.get("meta") or "")).lower()
-            if all(re.search(rf"\b{re.escape(w)}\b", text) for w in words):
-                group = "x" if k == "x_news" else k
-                hits.setdefault(group, it)
+            if _mentions(text, words):
+                hits.setdefault("x" if k == "x_news" else k, it)
         if len(hits) >= 3:
-            found.append({"term": term, "sources": len(hits),
-                          "url": origin["url"],
-                          "hits": [{"source": results[k]["label"], "title": it["title"],
-                                    "url": it["url"]} for k, it in list(hits.items())[:6]]})
-    found.sort(key=lambda f: -f["sources"])
-    # de-duplicate overlapping terms (e.g. "Schumer" and "Chuck Schumer")
-    def sig(term):
-        return {w for w in re.findall(r"[a-z0-9']+", term.lower()) if len(w) > 2 and w not in STOP}
-    out = []
+            found.append({"term": term, "url": origin["url"], "words": words, "hits": hits, "also": []})
+    found.sort(key=lambda f: -len(f["hits"]))
+
+    def article_urls(f):
+        return {it["url"] for it in f["hits"].values()
+                if not re.search(r"(trends\.google|x\.com/search|bsky\.app/search)", it["url"])}
+
+    def same_story(a, b):
+        if a["words"] & b["words"] and len(a["words"] & b["words"]) >= min(2, len(b["words"])):
+            return True
+        if article_urls(a) & article_urls(b):
+            return True
+        for x, y in ((a, b), (b, a)):
+            titles = [it["title"].lower() for it in y["hits"].values()]
+            if titles and sum(_mentions(tt, x["words"]) for tt in titles) / len(titles) >= 0.5:
+                return True
+        return False
+
+    stories = []
     for f in found:
-        fs = sig(f["term"])
-        if not any(len(fs & sig(g["term"])) >= min(2, len(fs)) for g in out):
-            out.append(f)
-    return out[:6]
+        home = next((s for s in stories if same_story(s, f)), None)
+        if home is None:
+            stories.append(f)
+            continue
+        home["also"].append(f["term"])
+        for k, it in f["hits"].items():
+            home["hits"].setdefault(k, it)
+    out = []
+    for s in stories[:6]:
+        out.append({"term": s["term"], "sources": len(s["hits"]), "url": s["url"],
+                    "also": s["also"][:3],
+                    "hits": [{"source": results[k]["label"], "title": it["title"], "url": it["url"]}
+                             for k, it in list(s["hits"].items())[:6]]})
+    return out
 
 
 def main(out_path):
