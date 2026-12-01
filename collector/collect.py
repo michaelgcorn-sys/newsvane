@@ -247,7 +247,7 @@ def everywhere(results):
             stories.append(f)
             continue
         ht, ft = home["term"].lower(), f["term"].lower()
-        if ht in ft and len(ft) > len(ht) and len(f["words"]) <= 3:
+        if ht in ft and len(f["words"]) > len(home["words"]) and len(f["words"]) <= 3:
             home["term"] = f["term"]          # prefer the fuller name: "Jensen Huang" over "Huang"
         elif ft not in ht and ht not in ft:
             home["also"].append(f["term"])    # a genuinely different name for the same story
