@@ -199,6 +199,7 @@
     });
   }
 
+  if (CFG.topBanner) { $("topbanner").textContent = CFG.topBanner; $("topbanner").hidden = false; }
   $("refresh").addEventListener("click", refresh);
   $("filter").addEventListener("input", applyFilter);
   load().catch(function () {});

@@ -104,3 +104,5 @@ h1{font:700 clamp(34px,6vw,60px)/1.02 var(--serif);letter-spacing:-.02em;margin:
 }
 .ngroup{margin-bottom:18px}
 .gh{font:700 12.5px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--red);margin:6px 0 10px}
+.topbanner{font:900 clamp(30px,6vw,64px)/1.05 var(--sans);letter-spacing:-.01em;text-transform:uppercase;
+  color:var(--red);text-align:center;padding:22px 0 6px}
