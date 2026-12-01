@@ -66,7 +66,19 @@
       $(id).innerHTML = ok.length ? ok.map(function (b) { return listCard(b, { cls: cls }); }).join("")
         : '<p class="empty">No sources in this section returned usable items this cycle.</p>';
     }
-    fill("news-body", snap.news, "news");
+    // newsrooms, grouped
+    var groups = [], byGroup = {};
+    (snap.news || []).forEach(function (b) {
+      if (!(b.ok && b.items && b.items.length)) return;
+      var g = b.group || "";
+      if (!byGroup[g]) { byGroup[g] = []; groups.push(g); }
+      byGroup[g].push(b);
+    });
+    $("news-body").innerHTML = groups.length ? groups.map(function (g) {
+      return '<div class="ngroup">' + (g ? '<h3 class="gh">' + esc(g) + "</h3>" : "") +
+        '<div class="grid grid-news">' + byGroup[g].map(function (b) { return listCard(b, { cls: "news" }); }).join("") +
+        "</div></div>";
+    }).join("") : '<p class="empty">No newsrooms returned usable items this cycle.</p>';
     fill("trends-body", snap.trends);
     fill("watching-body", snap.watching || snap.boards);
     fill("reading-body", snap.reading);

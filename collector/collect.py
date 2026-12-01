@@ -37,6 +37,8 @@ for key, label, base, pat, feed in S.NEWS_OUTLETS:
         JOBS[key] = (label, S.make_outlet_gn(base, pat, GN_SITES[key]))
     else:
         JOBS[key] = (label, S.make_outlet(base, pat, feed))
+for key, label, site in S.GN_ONLY:
+    JOBS[key] = (label, S.make_gn_only(site))
 JOBS.update({
     # trends & social
     "google_trends": ("Google Trends — trending now", S.google_trends),
@@ -73,8 +75,15 @@ JOBS.update({
 if os.environ.get("REDDIT_CLIENT_ID") and os.environ.get("REDDIT_CLIENT_SECRET"):
     JOBS["reddit"] = ("Reddit — top posts this hour", S.reddit)
 
-NEWS_ORDER = ["drudge", "fox", "cnn", "nyt", "wapo", "nypost", "dailymail", "lat", "wtimes",
-              "nbc", "redstate", "newsnation", "ap"]
+NEWS_GROUPS = [
+    ("Drudge, tabloids & biggest audiences", ["drudge", "nypost", "dailymail", "yahoo", "people", "tmz"]),
+    ("TV & radio networks", ["fox", "cnn", "nbc", "abc", "cbs", "newsnation", "npr"]),
+    ("Wires & national papers", ["ap", "reuters", "nyt", "wapo", "wsj", "bloomberg", "usatoday", "lat",
+                                 "guardian", "bbc"]),
+    ("Politics", ["politico", "axios", "thehill", "wtimes", "redstate", "breitbart", "newsmax"]),
+]
+NEWS_ORDER = [k for _, ks in NEWS_GROUPS for k in ks]
+NEWS_GROUP_OF = {k: g for g, ks in NEWS_GROUPS for k in ks}
 TREND_ORDER = ["google_trends", "x", "x_news", "bluesky", "reddit", "tiktok", "polymarket"]
 WATCH_ORDER = ["nielsen_streaming", "streaming", "nielsen_tv", "box_office", "rt", "itunes",
                "youtube", "twitch"]
@@ -154,7 +163,7 @@ def main(out_path):
     started = now_iso()
     t0 = time.time()
     results = {}
-    with ThreadPoolExecutor(max_workers=10) as pool:
+    with ThreadPoolExecutor(max_workers=16) as pool:
         futs = {pool.submit(run_one, k): k for k in JOBS}
         done, pending = wait(futs, timeout=RUN_BUDGET)
         for f in done:
@@ -198,7 +207,7 @@ def main(out_path):
         "finished_at": now_iso(),
         "duration_s": round(time.time() - t0, 1),
         "everywhere": everywhere({k: r for k, r in results.items() if r.get("ok")}),
-        "news": section(NEWS_ORDER),
+        "news": [dict(b, group=NEWS_GROUP_OF.get(b["key"], "")) for b in section(NEWS_ORDER)],
         "trends": section(TREND_ORDER),
         "watching": section(WATCH_ORDER),
         "reading": section(READ_ORDER),

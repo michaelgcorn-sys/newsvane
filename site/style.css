@@ -102,3 +102,5 @@ h1{font:700 clamp(34px,6vw,60px)/1.02 var(--serif);letter-spacing:-.02em;margin:
   .grid-touch{grid-template-columns:1fr 1fr}
   .dek{font-size:15.5px}
 }
+.ngroup{margin-bottom:18px}
+.gh{font:700 12.5px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--red);margin:6px 0 10px}

@@ -26,7 +26,7 @@ def _anchor_title(a):
     """Prefer an explicit headline element inside the link."""
     for el in a.find_all(True):
         cls = " ".join(el.get("class", [])).lower()
-        if el.name in ("h1", "h2", "h3", "h4") or re.search(r"(headline|title|hed\b|-hed)", cls):
+        if el.name in ("h1", "h2", "h3", "h4") or re.search(r"(headline|title|hed\b|[-_]hed)", cls):
             t = clean_headline(el.get_text(" ", strip=True))
             if len(t.split()) >= 4:
                 return t
@@ -38,7 +38,8 @@ def homepage_top(base, pattern, n=2, html_text=None):
     s = soup(html_text or get(base))
     items, seen = [], set()
     for a in s.find_all("a", href=True):
-        url = absolutize(base, a["href"]).split("?")[0]
+        url = absolutize(base, a["href"])
+        url = url if "story?id=" in url else url.split("?")[0]
         if not re.search(pattern, url) or url in seen or not recent_date_in_url(url):
             continue
         title = _anchor_title(a)
@@ -89,6 +90,18 @@ NEWS_OUTLETS = [
     ("nypost", "New York Post", "https://nypost.com/", r"nypost\.com/20\d\d/\d\d/\d\d/(?:[a-z0-9-]+/)+$", None),
     ("dailymail", "Daily Mail (US)", "https://www.dailymail.co.uk/ushome/index.html",
      r"dailymail\.co\.uk/[a-z/]+/article-\d+/[^/]+\.html$", None),
+    ("abc", "ABC News", "https://abcnews.go.com/", r"abcnews\.(?:go\.)?com/[A-Za-z/]+/[^/]+/story\?id=\d+$", None),
+    ("cbs", "CBS News", "https://www.cbsnews.com/", r"cbsnews\.com/news/[a-z0-9-]{12,}/?$", None),
+    ("npr", "NPR", "https://www.npr.org/", r"npr\.org/(?:sections/[a-z-]+/)?20\d\d/\d\d/\d\d/[a-z0-9-]+/", None),
+    ("bbc", "BBC News", "https://www.bbc.com/news", r"bbc\.com/news/articles/[a-z0-9]+$", None),
+    ("wsj", "Wall Street Journal", "https://www.wsj.com/", r"wsj\.com/[a-z-]+/[a-z0-9-]{20,}$",
+     "https://feeds.content.dowjones.io/public/rss/RSSWorldNews"),
+    ("bloomberg", "Bloomberg", "https://www.bloomberg.com/", r"bloomberg\.com/news/articles/",
+     "https://feeds.bloomberg.com/politics/news.rss"),
+    ("thehill", "The Hill", "https://thehill.com/", r"thehill\.com/[a-z-]+/\d+-", "https://thehill.com/news/feed/"),
+    ("breitbart", "Breitbart", "https://www.breitbart.com/", r"breitbart\.com/[a-z-]+/20\d\d/\d\d/\d\d/[a-z0-9-]+/?$", None),
+    ("tmz", "TMZ", "https://www.tmz.com/", r"tmz\.com/20\d\d/\d\d/\d\d/[a-z0-9-]+/?$", None),
+    ("yahoo", "Yahoo News", "https://news.yahoo.com/", r"yahoo\.com/news/[a-z-]+/articles?/[a-z0-9-]+\.html$", None),
 ]
 
 
@@ -523,11 +536,31 @@ def google_news_top(site, n=2, label="via Google News (homepage blocked)"):
         except Exception:
             continue
         url = r.get("decoded_url") if isinstance(r, dict) and (r.get("success") or r.get("status")) else None
-        if url and site in url:
+        if url and site in url and not GN_SKIP_URL.search(url):
             out.append({"title": title, "url": url.split("?")[0], "meta": label})
         if len(out) >= n:
             break
     return finalize(out, n)
+
+
+GN_ONLY = [
+    # key, label, Google News site filter
+    ("reuters", "Reuters", "reuters.com"),
+    ("usatoday", "USA Today", "usatoday.com"),
+    ("guardian", "Guardian US", "theguardian.com/us-news"),
+    ("politico", "Politico", "politico.com"),
+    ("axios", "Axios", "axios.com"),
+    ("newsmax", "Newsmax", "newsmax.com"),
+    ("people", "People", "people.com"),
+]
+
+GN_SKIP_URL = re.compile(r"/(opinion|commentisfree|newsletters?|video|videos|podcasts?|live-?blog)/", re.I)
+
+
+def make_gn_only(site):
+    def fn():
+        return google_news_top(site, label="via Google News (homepage blocks automated checks)")
+    return fn
 
 
 def make_outlet_gn(base, pattern, site):
