@@ -9,7 +9,26 @@
 //   ALLOW_ORIGIN  https://michaelgcorn-sys.github.io
 const MIN_GAP_MIN = 10;
 
+async function dispatch(env) {
+  return fetch(`https://api.github.com/repos/${env.REPO}/actions/workflows/refresh.yml/dispatches`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "newsvane-refresh",
+    },
+    body: JSON.stringify({ ref: "main" }),
+  });
+}
+
 export default {
+  // Backup clock: GitHub's own schedule can start late or skip on new repos.
+  // Add a Cron Trigger "7,37 * * * *" to this Worker and it starts the
+  // refresh itself; the workflow's concurrency rule prevents double runs.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(dispatch(env));
+  },
+
   async fetch(req, env) {
     const cors = {
       "Access-Control-Allow-Origin": env.ALLOW_ORIGIN || "*",
