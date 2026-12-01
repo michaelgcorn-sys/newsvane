@@ -56,6 +56,8 @@
     $("everywhere-body").innerHTML = ev.length ? ev.map(function (e) {
       return '<article class="ev" data-f="' + esc((e.term + " " + e.hits.map(function (h) { return h.title; }).join(" ")).toLowerCase()) + '">' +
         '<span class="tag">On ' + e.sources + " sources</span>" + link({ title: e.term === e.term.toLowerCase() ? e.term.replace(/\b\w/g, function (c) { return c.toUpperCase(); }) : e.term, url: e.url }) +
+        (e.summary && safeUrl(e.summary.url) ? '<a class="sum" href="' + esc(e.summary.url) + '" target="_blank" rel="noopener">' +
+          esc(e.summary.title) + ' <span class="src">— ' + esc(e.summary.source) + "</span></a>" : "") +
         (e.also && e.also.length ? '<span class="meta">Also trending as: ' + esc(e.also.join(", ")) + "</span>" : "") +
         "<ul>" + e.hits.map(function (h) {
           return "<li><b>" + esc(h.source.split(" — ")[0]) + ":</b> " + link(h, "h") + "</li>";

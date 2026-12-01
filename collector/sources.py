@@ -23,14 +23,16 @@ def soup(html_text):
 # =========================================================================
 
 def _anchor_title(a):
-    """Prefer an explicit headline element inside the link."""
+    """Prefer the tightest headline element inside the link (so a wrapper that
+    also holds the summary or a timestamp isn't used)."""
+    best = None
     for el in a.find_all(True):
         cls = " ".join(el.get("class", [])).lower()
         if el.name in ("h1", "h2", "h3", "h4") or re.search(r"(headline|title|hed\b|[-_]hed)", cls):
-            t = clean_headline(el.get_text(" ", strip=True))
-            if len(t.split()) >= 4:
-                return t
-    return clean_headline(a.get_text(" ", strip=True))
+            tx = clean_headline(el.get_text(" ", strip=True))
+            if len(tx.split()) >= 4 and (best is None or len(tx) < len(best)):
+                best = tx
+    return best or clean_headline(a.get_text(" ", strip=True))
 
 
 def homepage_top(base, pattern, n=2, html_text=None):
@@ -577,6 +579,7 @@ GN_ONLY = [
     ("newsmax", "Newsmax", "newsmax.com"),
     ("people", "People", "people.com"),
     ("cnbc", "CNBC", "cnbc.com"),
+    ("mediaite", "Mediaite", "mediaite.com"),
 ]
 
 GN_SKIP_URL = re.compile(r"/(opinion|commentisfree|newsletters?|video|videos|podcasts?|live-?blog)/", re.I)

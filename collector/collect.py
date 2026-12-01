@@ -76,7 +76,7 @@ if os.environ.get("REDDIT_CLIENT_ID") and os.environ.get("REDDIT_CLIENT_SECRET")
     JOBS["reddit"] = ("Reddit — top posts this hour", S.reddit)
 
 NEWS_GROUPS = [
-    ("Drudge, tabloids & biggest audiences", ["drudge", "nypost", "dailymail", "yahoo", "people", "tmz"]),
+    ("NY Post, Drudge, tabloids & biggest audiences", ["nypost", "drudge", "dailymail", "yahoo", "mediaite", "people", "tmz"]),
     ("TV & radio networks", ["fox", "cnn", "nbc", "abc", "cbs", "newsnation", "npr", "cnbc", "foxbiz"]),
     ("Wires & national papers", ["ap", "reuters", "nyt", "wapo", "wsj", "bloomberg", "usatoday", "lat",
                                  "guardian", "bbc"]),
@@ -125,6 +125,25 @@ def _sig(term):
 
 def _mentions(text, words):
     return bool(words) and all(re.search(rf"\b{re.escape(w)}\b", text) for w in words)
+
+
+SUMMARY_PREF = ["ap", "reuters", "nyt", "bbc", "npr", "abc", "cbs", "nbc", "wsj", "bloomberg", "wapo",
+                "usatoday", "cnn", "fox", "lat", "politico", "axios", "thehill", "semafor", "newsnation",
+                "cnbc", "foxbiz", "yahoo", "nypost", "dailymail", "people", "tmz"]
+NOT_SUMMARY = re.compile(r"^(why|how|what|who|when|where|watch|live|analysis|opinion|inside|here's|read)\b|"
+                         r"\?$|live updates|full (opening )?statement", re.I)
+
+
+def best_headline(results, words, exclude_url=None):
+    """The clearest straight-news headline about a topic: from a wire or major
+    outlet, declarative (not a question or analysis), a sensible length."""
+    for k in SUMMARY_PREF:
+        for it in results.get(k, {}).get("items", []):
+            tt = it["title"]
+            if (it["url"] != exclude_url and 35 <= len(tt) <= 150 and not NOT_SUMMARY.search(tt)
+                    and _mentions(tt.lower(), words)):
+                return {"title": tt, "url": it["url"], "source": results[k]["label"]}
+    return None
 
 
 def everywhere(results):
@@ -181,6 +200,7 @@ def everywhere(results):
     for s in stories[:6]:
         out.append({"term": s["term"], "sources": len(s["hits"]), "url": s["url"],
                     "also": s["also"][:3],
+                    "summary": best_headline(results, s["words"]),
                     "hits": [{"source": results[k]["label"], "title": it["title"], "url": it["url"]}
                              for k, it in list(s["hits"].items())[:6]]})
     return out
@@ -200,6 +220,13 @@ def main(out_path):
             k = futs[f]
             results[k] = {"label": JOBS[k][0], "items": [], "ok": False,
                           "reason": "timed out this cycle"}
+    # give bare X trend names context: the clearest matching news headline
+    okres = {k: r for k, r in results.items() if r.get("ok")}
+    for it in results.get("x", {}).get("items", []):
+        words = _sig(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", it["title"].lstrip("#")))
+        h = best_headline(okres, words) if words else None
+        if h:
+            it["related"] = {"title": f"{h['title']} ({h['source']})", "url": h["url"]}
     # derived: news-related X items, labelled as coming from the general list
     if results.get("x", {}).get("ok"):
         xn = S.x_news_from(results["x"]["items"])
