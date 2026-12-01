@@ -42,6 +42,8 @@ def get(url, *, json=False, headers=None, allow_wall_check=True):
         raise Blocked(f"HTTP {r.status_code}")
     if json:
         return r.json()
+    if "charset" not in r.headers.get("Content-Type", "").lower():
+        r.encoding = "utf-8"  # pages that don't declare a charset are almost always UTF-8
     text = r.text
     if allow_wall_check and len(text) < 20000:
         low = text.lower()
