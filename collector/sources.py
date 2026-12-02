@@ -135,6 +135,27 @@ def make_outlet(base, pattern, feed):
     return fn
 
 
+ABBR = {"US", "U.S.", "UK", "CA", "NY", "NYC", "LA", "DC", "TX", "FL", "AI", "FBI", "CIA", "DOJ", "ICE",
+        "GOP", "CEO", "NFL", "NBA", "TV", "EU", "UN", "NATO", "IRS", "CDC", "FDA", "SEC", "MAGA", "ABC",
+        "CBS", "NBC", "CNN", "MSNBC", "OK", "EV", "COVID", "II", "III"}
+SMALL = {"a", "an", "the", "and", "but", "or", "for", "nor", "on", "at", "to", "by", "of", "in", "as", "vs"}
+
+
+def _headline_case(s):
+    out = []
+    for i, w in enumerate(s.split()):
+        core = re.sub(r"[^A-Za-z.]", "", w)
+        if core.upper() in ABBR:
+            out.append(w.upper())
+        elif i and w.lower() in SMALL:
+            out.append(w.lower())
+        else:
+            low = w.lower()
+            m = re.search(r"[a-z]", low)
+            out.append(low[:m.start()] + low[m.start()].upper() + low[m.start() + 1:] if m else w)
+    return " ".join(out)
+
+
 def drudge(n_more=7):
     """Drudge splash plus the top headlines in page order (the top-left
     items above the splash, then the first column stories)."""
@@ -154,7 +175,7 @@ def drudge(n_more=7):
     splash_title = clean(f.get_text(" ", strip=True))
     splash_url = a["href"].strip()
     splash_links = {x["href"].strip() for x in f.find_all("a", href=True)} | {splash_url}
-    items = [{"title": splash_title.title() if splash_title.isupper() else splash_title,
+    items = [{"title": _headline_case(splash_title) if splash_title.isupper() else splash_title,
               "url": splash_url, "meta": "splash"}]
     seen = set(splash_links)
     for x in s.find_all("a", href=True):
