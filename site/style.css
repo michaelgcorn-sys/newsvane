@@ -123,3 +123,9 @@ h1{font:700 clamp(34px,6vw,60px)/1.02 var(--serif);letter-spacing:-.02em;margin:
 .card.drudge li:first-child a.t{font:700 16.5px/1.25 var(--serif)}
 .card.drudge .meta{display:none}
 .card.drudge li:first-child .meta{display:block}
+.xlist{display:flex;flex-direction:column;gap:3px;text-decoration:none;background:var(--ink);color:#fff;
+  border-radius:10px;padding:14px 18px;margin-bottom:14px}
+.xlist:hover{background:#333}
+.xl-k{font:700 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:#f0b9b4}
+.xl-t{font:700 20px/1.2 var(--serif)}
+.xl-s{font-size:13px;color:#d6d1c6}
