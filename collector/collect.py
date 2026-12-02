@@ -120,7 +120,10 @@ STOP = {"death", "dies", "dead", "died", "news", "today", "live", "game", "score
         "age", "wife", "husband", "time", "tonight", "top", "best", "more", "first", "last", "big",
         "day", "week", "year", "video", "videos", "photos", "breaking", "report", "reports", "says",
         "people", "man", "woman", "show", "game", "games", "free", "deal", "deals", "sale", "near",
-        "how", "why", "what", "who", "when", "where", "today's", "rip", "goat", "trending", "viral"}
+        "how", "why", "what", "who", "when", "where", "today's", "rip", "goat", "trending", "viral",
+        "january", "february", "march", "april", "may", "june", "july", "august", "september",
+        "october", "november", "december", "monday", "tuesday", "wednesday", "thursday", "friday",
+        "saturday", "sunday", "morning", "night", "weekend", "holiday", "holidays", "season"}
 
 
 def _sig(term):
@@ -270,14 +273,19 @@ def everywhere(results):
             home["also"].append(f["term"])    # a genuinely different name for the same story
         for k, it in f["hits"].items():
             home["hits"].setdefault(k, it)
+        home.setdefault("score_titles", list(home["titles"])).extend(f["titles"])  # naming only
 
     # title each card with the name the headlines actually use most
     for s in stories:
         names = [s["term"]] + s["also"]
         if len(names) > 1:
+            pool_titles = set(s.get("score_titles", s["titles"])) | {it["title"].lower() for it in s["hits"].values()}
+
             def score(nm):
                 w = _sig(nm)
-                return (sum(_mentions(tt, w) for tt in s["titles"] + [it["title"].lower() for it in s["hits"].values()]), len(w))
+                toks = [x for x in re.findall(r"[a-z0-9']+", nm.lower()) if x in w]
+                keys = [w] + ([{toks[-1]}] if toks and len(toks[-1]) >= 5 else [])
+                return (sum(any(_mentions(tt, k) for k in keys) for tt in pool_titles), len(w))
             best = max(names, key=score)
             if best != s["term"]:
                 s["also"] = [n for n in names if n != best]
