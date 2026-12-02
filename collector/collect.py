@@ -190,12 +190,12 @@ def best_headline(results, words, exclude_url=None):
     return None
 
 
-def everywhere(results):
+def everywhere(results, min_hits=3, single_min=4, multi_min=3, use_trends=True):
     """Stories trending on several independent sources right now, one card
     per story: names that point at the same articles (e.g. "Schumer" and
     "Van Hollen") are merged into a single card."""
     terms = {}
-    for k in ("google_trends", "x", "bluesky"):
+    for k in (("google_trends", "x", "bluesky") if use_trends else ()):
         for it in results.get(k, {}).get("items", [])[:15]:
             t = it["title"].lstrip("#")
             t = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t)  # #GivingTuesday -> Giving Tuesday
@@ -212,7 +212,7 @@ def everywhere(results):
                 display.setdefault(ph.lower(), ph)
     for low, outs in phrase_outlets.items():
         single = " " not in low
-        if low in UBIQ or len(outs) < (4 if single else 3) or low in terms:
+        if low in UBIQ or len(outs) < (single_min if single else multi_min) or low in terms:
             continue
         ph = display[low]
         terms[low] = (ph, {"url": f"https://news.google.com/search?q={quote_plus(ph)}&hl=en-US&gl=US&ceid=US:en"})
@@ -224,12 +224,13 @@ def everywhere(results):
             continue
         hits, all_urls, all_titles = {}, set(), []
         for k, it in pool:
-            text = (it["title"] + " " + (it.get("meta") or "")).lower()
+            text = it["title"].lower()  # headlines only: chart labels like "Spotify US #1" don't count
             if _mentions(text, words):
                 hits.setdefault("x" if k == "x_news" else k, it)
                 all_urls.add(it["url"])
                 all_titles.append(it["title"].lower())
-        if len(hits) >= 3:
+        news_hits = sum(1 for k in hits if k in NEWS_GROUP_OF)
+        if len(hits) >= min_hits and news_hits >= (1 if use_trends else 2):  # must have a real news story
             found.append({"term": term, "url": origin["url"], "words": words, "hits": hits, "also": [],
                           "urls": all_urls, "titles": all_titles})
     found.sort(key=lambda f: -len(f["hits"]))
@@ -302,6 +303,22 @@ def everywhere(results):
     return out
 
 
+def top_stories(results):
+    cards = everywhere(results)
+    if len(cards) < 3:
+        extra = everywhere(results, min_hits=2, single_min=99, multi_min=2, use_trends=False)
+        for e in extra:
+            ew = _sig(e["term"])
+            urls = {h["url"] for h in e["hits"]}
+            if any(ew & _sig(c["term"]) or urls & {h["url"] for h in c["hits"]} or
+                   any(ew & _sig(a) for a in c.get("also", [])) for c in cards):
+                continue
+            cards.append(e)
+            if len(cards) >= 3:
+                break
+    return cards[:3]
+
+
 def main(out_path):
     started = now_iso()
     t0 = time.time()
@@ -360,7 +377,7 @@ def main(out_path):
         "started_at": started,
         "finished_at": now_iso(),
         "duration_s": round(time.time() - t0, 1),
-        "everywhere": everywhere({k: r for k, r in results.items() if r.get("ok")}),
+        "everywhere": top_stories({k: r for k, r in results.items() if r.get("ok")}),
         "news": [dict(b, group=NEWS_GROUP_OF.get(b["key"], "")) for b in section(NEWS_ORDER)],
         "trends": section(TREND_ORDER),
         "watching": section(WATCH_ORDER),
