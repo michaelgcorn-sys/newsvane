@@ -129,3 +129,4 @@ h1{font:700 clamp(34px,6vw,60px)/1.02 var(--serif);letter-spacing:-.02em;margin:
 .xl-k{font:700 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:#f0b9b4}
 .xl-t{font:700 20px/1.2 var(--serif)}
 .xl-s{font-size:13px;color:#d6d1c6}
+.xlist.top{margin:16px 0 0}
