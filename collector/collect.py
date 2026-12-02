@@ -271,6 +271,17 @@ def everywhere(results):
         for k, it in f["hits"].items():
             home["hits"].setdefault(k, it)
 
+    # title each card with the name the headlines actually use most
+    for s in stories:
+        names = [s["term"]] + s["also"]
+        if len(names) > 1:
+            def score(nm):
+                w = _sig(nm)
+                return (sum(_mentions(tt, w) for tt in s["titles"] + [it["title"].lower() for it in s["hits"].values()]), len(w))
+            best = max(names, key=score)
+            if best != s["term"]:
+                s["also"] = [n for n in names if n != best]
+                s["term"], s["words"] = best, _sig(best)
     out = []
     for s in stories[:3]:
         out.append({"term": s["term"], "sources": len(s["hits"]), "url": s["url"],
