@@ -79,7 +79,9 @@
     });
     $("news-body").innerHTML = groups.length ? groups.map(function (g) {
       return '<div class="ngroup">' + (g ? '<h3 class="gh">' + esc(g) + "</h3>" : "") +
-        '<div class="grid grid-news">' + byGroup[g].map(function (b) { return listCard(b, { cls: "news" }); }).join("") +
+        '<div class="grid grid-news">' + byGroup[g].map(function (b) {
+          return listCard(b, { cls: "news" + (b.key === "drudge" ? " drudge" : "") });
+        }).join("") +
         "</div></div>";
     }).join("") : '<p class="empty">No newsrooms returned usable items this cycle.</p>';
     fill("trends-body", snap.trends);

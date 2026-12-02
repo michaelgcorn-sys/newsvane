@@ -18,7 +18,7 @@ import requests
 from common import UA
 
 MAX_NEWS_AGE_H = 24
-NEWS_LIMIT = {"drudge": 8}
+NEWS_LIMIT = {"drudge": 5}
 DEFAULT_NEWS_LIMIT = 2
 SEARCH = re.compile(r"(google\.com/search|x\.com/search|bsky\.app/search|trends\.google|"
                     r"justwatch\.com/us/search|netflix\.com/search|open\.spotify\.com/search)")
