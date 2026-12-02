@@ -130,3 +130,6 @@ h1{font:700 clamp(34px,6vw,60px)/1.02 var(--serif);letter-spacing:-.02em;margin:
 .xl-t{font:700 20px/1.2 var(--serif)}
 .xl-s{font-size:13px;color:#d6d1c6}
 .xlist.top{margin:16px 0 0}
+.xbar{display:block;text-align:center;text-decoration:none;background:var(--ink);color:#fff;
+  font:700 15px var(--sans);padding:9px 12px;margin-top:5px}
+.xbar:hover{background:#333}

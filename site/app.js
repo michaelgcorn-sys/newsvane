@@ -206,7 +206,7 @@
   }
 
   if (CFG.xListUrl && /^https:\/\/(x|twitter)\.com\//.test(CFG.xListUrl)) {
-    $("xlist").href = CFG.xListUrl; $("xlist").hidden = false;
+    $("xlist").href = CFG.xListUrl;
   }
   if (CFG.topBanner) { $("topbanner").textContent = CFG.topBanner; $("topbanner").hidden = false; }
   // ---------- share ----------
