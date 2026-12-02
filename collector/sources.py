@@ -586,7 +586,7 @@ def google_news_top(site, n=3, label="via Google News (homepage blocked)"):
 GN_ONLY = [
     # key, label, Google News site filter
     ("reuters", "Reuters", "reuters.com"),
-    ("usatoday", "USA Today", "usatoday.com"),
+    ("usatoday", "USA Today", "usatoday.com/story/news"),  # news section only (its feed is mostly sports otherwise)
     ("guardian", "Guardian US", "theguardian.com/us-news"),
     ("politico", "Politico", "politico.com"),
     ("axios", "Axios", "axios.com"),
@@ -596,7 +596,8 @@ GN_ONLY = [
     ("mediaite", "Mediaite", "mediaite.com"),
 ]
 
-GN_SKIP_URL = re.compile(r"/(opinion|commentisfree|newsletters?|video|videos|podcasts?|live-?blog)/", re.I)
+GN_SKIP_URL = re.compile(r"/(opinion|commentisfree|newsletters?|video|videos|podcasts?|live-?blog|sports?|"
+                         r"betting|shopping|deals|reviewed)/", re.I)
 
 
 def make_gn_only(site):
