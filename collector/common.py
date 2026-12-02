@@ -112,11 +112,15 @@ LIST_PAGE_HINTS = ("mostviewed.today", "/charts", "/chart/", "/top10", "trends24
                    "getdaytrends", "xtwittertrends", "kworb.net", "tokchart.com")
 
 
+PHOTO_CREDIT = re.compile(r"(getty images|ap photo|/ap$|reuters/|photo by|photograph:|courtesy of|"
+                          r"\bimagn\b|shutterstock|/afp|afp via|bloomberg via)", re.I)
+
+
 def valid_item(item):
     """Enforce spec link rules. Returns cleaned item or None (drop)."""
     title = clean(item.get("title"))
     url = (item.get("url") or "").strip()
-    if not title or len(title) < 2 or PLACEHOLDER.match(title):
+    if not title or len(title) < 2 or PLACEHOLDER.match(title) or PHOTO_CREDIT.search(title):
         return None
     if not url.startswith(("http://", "https://")):
         return None

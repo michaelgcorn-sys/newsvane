@@ -117,7 +117,10 @@ def run_one(key):
 
 STOP = {"death", "dies", "dead", "died", "news", "today", "live", "game", "score", "scores",
         "vs", "update", "updates", "stats", "the", "and", "new", "latest", "net", "worth",
-        "age", "wife", "husband", "time", "tonight"}
+        "age", "wife", "husband", "time", "tonight", "top", "best", "more", "first", "last", "big",
+        "day", "week", "year", "video", "videos", "photos", "breaking", "report", "reports", "says",
+        "people", "man", "woman", "show", "game", "games", "free", "deal", "deals", "sale", "near",
+        "how", "why", "what", "who", "when", "where", "today's", "rip", "goat", "trending", "viral"}
 
 
 def _sig(term):
@@ -216,18 +219,32 @@ def everywhere(results):
         words = _sig(low)
         if not words:
             continue
-        hits = {}
+        hits, all_urls, all_titles = {}, set(), []
         for k, it in pool:
             text = (it["title"] + " " + (it.get("meta") or "")).lower()
             if _mentions(text, words):
                 hits.setdefault("x" if k == "x_news" else k, it)
+                all_urls.add(it["url"])
+                all_titles.append(it["title"].lower())
         if len(hits) >= 3:
-            found.append({"term": term, "url": origin["url"], "words": words, "hits": hits, "also": []})
+            found.append({"term": term, "url": origin["url"], "words": words, "hits": hits, "also": [],
+                          "urls": all_urls, "titles": all_titles})
     found.sort(key=lambda f: -len(f["hits"]))
 
+    SEARCHY = re.compile(r"(trends\.google|x\.com/search|bsky\.app/search|news\.google\.com/search)")
+
     def article_urls(f):
-        return {it["url"] for it in f["hits"].values()
-                if not re.search(r"(trends\.google|x\.com/search|bsky\.app/search)", it["url"])}
+        return {u for u in f["urls"] if not SEARCHY.search(u)}
+
+    def key_words(f):
+        # a story's name, or just its distinctive last word ("Buffett", "Huang")
+        ws = sorted(f["words"], key=len)
+        last = re.findall(r"[a-z0-9']+", f["term"].lower())
+        last = [w for w in last if w in f["words"]]
+        return [f["words"]] + ([{last[-1]}] if last and len(last[-1]) >= 5 else [])
+
+    def mentions_story(title, f):
+        return any(_mentions(title, kw) for kw in key_words(f))
 
     def same_story(a, b):
         if a["words"] & b["words"] and len(a["words"] & b["words"]) >= min(2, len(b["words"])):
@@ -235,8 +252,8 @@ def everywhere(results):
         if article_urls(a) & article_urls(b):
             return True
         for x, y in ((a, b), (b, a)):
-            titles = [it["title"].lower() for it in y["hits"].values()]
-            if titles and sum(_mentions(tt, x["words"]) for tt in titles) / len(titles) >= 0.5:
+            titles = [tt for tt in y["titles"] if len(tt.split()) > 2]
+            if titles and sum(mentions_story(tt, x) for tt in titles) / len(titles) >= 0.5:
                 return True
         return False
 
@@ -249,15 +266,18 @@ def everywhere(results):
         ht, ft = home["term"].lower(), f["term"].lower()
         if ht in ft and len(f["words"]) > len(home["words"]) and len(f["words"]) <= 3:
             home["term"] = f["term"]          # prefer the fuller name: "Jensen Huang" over "Huang"
-        elif ft not in ht and ht not in ft:
+        elif ft not in ht and ht not in ft and not any(ft in a.lower() or a.lower() in ft for a in home["also"]):
             home["also"].append(f["term"])    # a genuinely different name for the same story
         for k, it in f["hits"].items():
             home["hits"].setdefault(k, it)
+
     out = []
     for s in stories[:3]:
         out.append({"term": s["term"], "sources": len(s["hits"]), "url": s["url"],
                     "also": s["also"][:3],
-                    "summary": best_headline(results, s["words"]),
+                    "summary": best_headline(results, s["words"]) or next(
+                        ({"title": it["title"], "url": it["url"], "source": results[k]["label"]}
+                         for k, it in s["hits"].items() if k in NEWS_GROUP_OF and len(it["title"]) >= 30), None),
                     "hits": [{"source": results[k]["label"], "title": it["title"], "url": it["url"]}
                              for k, it in list(s["hits"].items())[:6]]})
     return out
