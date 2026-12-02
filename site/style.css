@@ -109,3 +109,12 @@ h1{font:700 clamp(34px,6vw,60px)/1.02 var(--serif);letter-spacing:-.02em;margin:
 .ev a.sum{display:block;font:400 15.5px/1.35 var(--serif);text-decoration:none;color:#2b2925;margin:-2px 0 8px}
 .ev a.sum:hover{text-decoration:underline}
 .ev a.sum .src{font:500 12px var(--sans);color:var(--muted)}
+.internal{text-align:center;font:600 10.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;
+  color:var(--muted);padding:5px 10px 0}
+.share{font:600 13px var(--sans);border:1px solid var(--ink);background:transparent;color:var(--ink);
+  border-radius:999px;padding:7px 14px;cursor:pointer;white-space:nowrap}
+.share:hover{background:#ebe5d8}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  background:var(--ink);color:#fff;font:500 14px var(--sans);padding:10px 16px;border-radius:999px;z-index:20;
+  box-shadow:0 6px 20px rgba(0,0,0,.18);max-width:90vw;text-align:center}
+@media (max-width:640px){.share,.refresh{padding:6px 11px;font-size:12.5px}}

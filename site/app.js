@@ -108,7 +108,9 @@
     var a = $("age"), b = $("banner");
     if (!snap) { a.textContent = "No snapshot yet"; return; }
     var mins = ageMin();
-    a.textContent = "Updated " + et(snap.finished_at) + " · Checked " + et(lastChecked && lastChecked.toISOString());
+    a.textContent = window.innerWidth < 640
+      ? "Updated " + et(snap.finished_at).replace(" ET", "")
+      : "Updated " + et(snap.finished_at) + " · Checked " + et(lastChecked && lastChecked.toISOString());
     a.classList.toggle("stale", mins > STALE_MIN);
     var msg = "", bad = false;
     if (manual && manual.state === "running") {
@@ -202,6 +204,34 @@
   }
 
   if (CFG.topBanner) { $("topbanner").textContent = CFG.topBanner; $("topbanner").hidden = false; }
+  // ---------- share ----------
+  // Phones: opens the system share sheet (Messages, Mail, WhatsApp, Slack...).
+  // Computers without a share sheet: copies the link and says so.
+  var SHARE_URL = "https://michaelgcorn-sys.github.io/newsvane/";
+  var SHARE_TEXT = "NewsVane: what everyone's talking about, updated every 30 minutes. " +
+    "On iPhone, open in Safari, tap Share, then Add to Home Screen to keep it as an app.";
+  function toast(msg) {
+    var el = document.createElement("div"); el.className = "toast"; el.textContent = msg;
+    document.body.appendChild(el); setTimeout(function () { el.remove(); }, 3500);
+  }
+  function copyLink() {
+    var done = function () { toast("Link copied. Paste it into a text or email."); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(SHARE_URL).then(done, fallback);
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement("textarea"); ta.value = SHARE_URL; document.body.appendChild(ta);
+      ta.select(); try { document.execCommand("copy"); done(); } catch (e) { toast(SHARE_URL); } ta.remove();
+    }
+  }
+  $("share").addEventListener("click", function () {
+    if (navigator.share) {
+      navigator.share({ title: "NewsVane", text: SHARE_TEXT, url: SHARE_URL }).catch(function (e) {
+        if (e && e.name !== "AbortError") copyLink();
+      });
+    } else { copyLink(); }
+  });
+
   $("refresh").addEventListener("click", refresh);
   $("filter").addEventListener("input", applyFilter);
   load().catch(function () {});
