@@ -57,7 +57,7 @@ JOBS.update({
     "youtube": ("YouTube — most viewed today", S.youtube_trending),
     "twitch": ("Twitch — most watched streamers", S.twitch_metrics),
     # reading, listening, playing
-    "books": ("Best-selling books — Circana BookScan (PW) + Apple Books", S.books),
+    "books": ("Best-selling nonfiction — hardcover (Circana BookScan via PW)", S.books),
     "billboard": ("Billboard Hot 100", S.billboard_hot100),
     "music": ("Spotify US — daily top songs", S.music),
     "podcasts": ("Podcast charts — Spotify & Apple", S.podcasts),
@@ -65,7 +65,7 @@ JOBS.update({
     "wikipedia": ("Wikipedia — most read", S.wikipedia),
     # touchstones
     "t_movie": ("#1 movie", S.touch_movie),
-    "t_book": ("#1 book", S.touch_book),
+    "t_book": ("#1 nonfiction book", S.touch_book),
     "t_streaming": ("#1 streaming show", S.touch_streaming),
     "t_tv": ("#1 on TV", S.touch_broadcast),
     "t_song": ("#1 song", S.touch_song_billboard),

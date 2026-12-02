@@ -707,9 +707,13 @@ def nielsen_games(n=10):
 # ADDED: books, movies, music, streaming culture boards
 # =========================================================================
 
-def books_pw(n=10):
-    """Publishers Weekly Top 10 — Circana BookScan unit sales, all formats."""
-    html_text = get("https://www.publishersweekly.com/pw/nielsen/top100.html")
+PW_NONFICTION = "https://www.publishersweekly.com/pw/nielsen/HardcoverNonfiction.html"
+
+
+def books_pw(n=10, url=PW_NONFICTION):
+    """Publishers Weekly bestsellers — Circana BookScan unit sales.
+    Default: Hardcover Nonfiction."""
+    html_text = get(url)
     s = soup(html_text)
     week = re.search(r"for the week ended ([A-Z][a-z]+\.? \d+, 20\d\d)", html_text)
     week = week.group(1) if week else ""
@@ -752,12 +756,7 @@ def books_apple(n=5):
 
 
 def books():
-    pw = books_pw(10)
-    try:
-        ap = books_apple(5)
-    except Exception:
-        ap = []
-    return pw + ap
+    return books_pw(10)
 
 
 def billboard_hot100(n=10):
@@ -869,7 +868,7 @@ def polymarket(n=8):
 
 def touch_book():
     x = books_pw(1)[0]
-    x["meta"] = "#1 best-selling book (Circana BookScan via PW) · " + x["meta"].split("· ", 1)[-1]
+    x["meta"] = "#1 nonfiction book, hardcover (Circana BookScan via PW) · " + x["meta"].split("· ", 1)[-1]
     return [x]
 
 
